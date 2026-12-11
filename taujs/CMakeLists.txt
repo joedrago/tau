@@ -1,4 +1,4 @@
-# tinjs — a JavaScript interpreter that cannot write anything.
+# taujs — a JavaScript interpreter that cannot write anything.
 #
 # The engine is the vendored quickjs-ng in quickjs/, built here rather than
 # through its own CMakeLists. That is the point of vendoring it: this file
@@ -9,7 +9,7 @@
 # XZ Embedded in xz/, are compression and nothing else.
 
 cmake_minimum_required(VERSION 3.16)
-project(tinjs C)
+project(taujs C)
 
 include(CheckCCompilerFlag)
 
@@ -68,7 +68,7 @@ file(READ ${PRELUDE_JS} PRELUDE_HEX HEX)
 string(REGEX REPLACE "(..)" "0x\\1," PRELUDE_BYTES "${PRELUDE_HEX}")
 file(WRITE ${PRELUDE_H}
      "/* Generated from src/prelude.js at configure time. Do not edit. */\n"
-     "static const char tinjs_prelude[] = {${PRELUDE_BYTES}0x00};\n")
+     "static const char taujs_prelude[] = {${PRELUDE_BYTES}0x00};\n")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${PRELUDE_JS})
 
 add_library(quickjs STATIC
@@ -119,28 +119,28 @@ target_compile_definitions(xz PUBLIC
     XZ_DEC_X86 XZ_DEC_ARM XZ_DEC_ARMTHUMB XZ_DEC_ARM64 XZ_DEC_RISCV
     XZ_DEC_POWERPC XZ_DEC_IA64 XZ_DEC_SPARC)
 
-add_executable(tinjs src/tinjs.c src/digest.c)
-target_include_directories(tinjs PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
-target_link_libraries(tinjs PRIVATE quickjs miniz xz)
+add_executable(taujs src/taujs.c src/digest.c)
+target_include_directories(taujs PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
+target_link_libraries(taujs PRIVATE quickjs miniz xz)
 if(WIN32)
-    target_compile_definitions(tinjs PRIVATE WIN32_LEAN_AND_MEAN _WIN32_WINNT=0x0601)
+    target_compile_definitions(taujs PRIVATE WIN32_LEAN_AND_MEAN _WIN32_WINNT=0x0601)
 else()
     # readBytes()'s offset seeks with fseeko(); without this, off_t is 32 bits on
     # a 32-bit build and a seek past 2GB silently wraps.
-    target_compile_definitions(tinjs PRIVATE _FILE_OFFSET_BITS=64)
+    target_compile_definitions(taujs PRIVATE _FILE_OFFSET_BITS=64)
 endif()
 
-install(TARGETS tinjs RUNTIME DESTINATION bin)
+install(TARGETS taujs RUNTIME DESTINATION bin)
 
 enable_testing()
 
-# suite.js is tinjs testing itself: the batteries work, and every name that would
+# suite.js is taujs testing itself: the batteries work, and every name that would
 # be a way out of the interpreter is absent. cli.sh covers what a script cannot
 # check from inside — exit codes, the limits, and what lands on stderr.
-add_test(NAME tinjs-suite
-         COMMAND tinjs ${CMAKE_CURRENT_SOURCE_DIR}/test/suite.js
+add_test(NAME taujs-suite
+         COMMAND taujs ${CMAKE_CURRENT_SOURCE_DIR}/test/suite.js
                        ${CMAKE_CURRENT_SOURCE_DIR}/test/fixtures)
 if(UNIX)
-    add_test(NAME tinjs-cli
-             COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/test/cli.sh $<TARGET_FILE:tinjs>)
+    add_test(NAME taujs-cli
+             COMMAND sh ${CMAKE_CURRENT_SOURCE_DIR}/test/cli.sh $<TARGET_FILE:taujs>)
 endif()

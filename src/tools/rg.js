@@ -3,11 +3,11 @@ import { spawn } from "node:child_process"
 /*
  * Running ripgrep for grep and find.
  *
- * This is tin running rg, not the model: it is the real rg off PATH, with an argument
- * list tin builds, and the model's pattern and glob only ever land in the value slot
+ * This is tau running rg, not the model: it is the real rg off PATH, with an argument
+ * list tau builds, and the model's pattern and glob only ever land in the value slot
  * of a flag or after `--`, where they cannot become options. --no-config and an
  * environment without RIPGREP_CONFIG_PATH keep a config file from adding `--pre`,
- * which would turn a search into running a program; tin never passes `--pre` itself.
+ * which would turn a search into running a program; tau never passes `--pre` itself.
  */
 
 function rgEnv() {

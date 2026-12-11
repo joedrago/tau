@@ -1,14 +1,14 @@
 import http from "node:http"
 
 /*
- * A stand-in for an OpenAI-compatible server, for driving tin end to end. Each
+ * A stand-in for an OpenAI-compatible server, for driving tau end to end. Each
  * request is answered by the next entry in `script`, which is either a reply object
  * or a function of the request body that returns one:
  *
  *   { text, reasoning, toolCalls: [{ name, arguments }], usage, finishReason,
  *     status, error, chunkSize, hang, raw }
  *
- * The reply is streamed as SSE in small pieces, so tin's parser sees content and
+ * The reply is streamed as SSE in small pieces, so tau's parser sees content and
  * tool-call arguments split the way a real server splits them. Every request body
  * is kept in `requests`, and an exception thrown by a scripted reply in `failures`.
  */

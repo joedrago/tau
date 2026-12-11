@@ -1,4 +1,4 @@
-// tinjs's own test suite, run by tinjs. args[0] is the fixtures directory.
+// taujs's own test suite, run by taujs. args[0] is the fixtures directory.
 //
 // Two things are being checked here, and the second is the important one. The
 // first is that the batteries work: regex, JSON, collections, dates, the things
@@ -49,7 +49,7 @@ for (const name of forbidden) {
 	ok(`no global ${name}`, typeof globalThis[name] === "undefined", `${name} is ${typeof globalThis[name]}`);
 }
 
-ok("no __tin left on globalThis", typeof globalThis.__tin === "undefined");
+ok("no __tau left on globalThis", typeof globalThis.__tau === "undefined");
 
 // eval and Function exist — they are language, not capability — but there is
 // nothing for code they build to reach.
@@ -134,7 +134,7 @@ const { a: aa, ...restObj } = { a: 1, b: 2, c: 3 };
 eq("object rest", [aa, restObj], [1, { b: 2, c: 3 }]);
 eq("optional chaining", ({ x: null }).x?.y ?? "dflt", "dflt");
 
-// ------------------------------------------------------------------- tin API
+// ------------------------------------------------------------------- tau API
 
 const bytes = readBytes(`${fixtures}/bytes.bin`);
 ok("readBytes returns Uint8Array", bytes instanceof Uint8Array);
@@ -281,7 +281,7 @@ eq("TextDecoder latin1 is windows-1252", new TextDecoder("latin1").decode(new Ui
 eq("TextDecoder of nothing", new TextDecoder().decode(), "");
 throws("TextDecoder refuses an unknown encoding", () => new TextDecoder("klingon"));
 
-// readStdin is gone. Under tin stdin is always closed, so it could only ever
+// readStdin is gone. Under tau stdin is always closed, so it could only ever
 // return "" — a binding that cannot work is worse than no binding at all.
 ok("no readStdin", typeof globalThis.readStdin === "undefined");
 
@@ -302,7 +302,7 @@ ok("inspect handles cycles", inspect(cycle).includes("[Circular]"));
 // --------------------------------------------------------------------- async
 
 // Promises resolve because the job queue is drained after the script returns.
-// There are no timers, so this is the only kind of asynchrony tinjs has, and
+// There are no timers, so this is the only kind of asynchrony taujs has, and
 // awaiting the probe rather than racing it is the only way to order the report
 // after it.
 (async () => {

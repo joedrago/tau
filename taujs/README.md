@@ -1,20 +1,20 @@
-# tinjs
+# taujs
 
 **A JavaScript interpreter with nothing underneath it.**
 
-A model working under tin has no shell, which is the point, and it also has no way
+A model working under tau has no shell, which is the point, and it also has no way
 to write the small throwaway script that most data work actually wants — parse
 this log, group those records, pull the versions out of that lockfile. Linking a
 real interpreter back in would hand back general code execution and undo the whole
-arrangement; `python`, `node` and `perl` are on tin's list of things not to link
+arrangement; `python`, `node` and `perl` are on tau's list of things not to link
 for exactly that reason.
 
-tinjs is the middle ground: a real language with real batteries, and no way to
+taujs is the middle ground: a real language with real batteries, and no way to
 reach the machine from inside it.
 
 ```sh
-tinjs -e 'print(JSON.parse(read("package.json")).version)'
-tinjs summarise.js access.log
+taujs -e 'print(JSON.parse(read("package.json")).version)'
+taujs summarise.js access.log
 ```
 
 ## What is in it
@@ -64,7 +64,7 @@ gives comma-separated numbers: text comes from `new TextDecoder().decode(bytes)`
 rest, so printing a decompressed file by mistake costs a few lines rather than
 a line per byte.
 
-Reads are unrestricted, the same as everywhere else in tin: it is all your own
+Reads are unrestricted, the same as everywhere else in tau: it is all your own
 machine. `read` decodes UTF-8; `readBytes` returns a copy of the bytes, so writing
 into the array it hands back changes nothing on disk.
 
@@ -170,7 +170,7 @@ holds. `unxz` reads `.xz` — every integrity check and BCJ filter, and
 concatenated streams — but there is no `xz` to go with it: the decoder
 vendored for it has no encoder, and reading is the case that comes up. With
 `readBytes` slices that is enough to read inside an archive without
-unpacking it, which tinjs could not do anyway.
+unpacking it, which taujs could not do anyway.
 
 ```js
 const head = new TextDecoder().decode(gunzip(readBytes("dump.json.gz"))).slice(0, 200);
@@ -198,13 +198,13 @@ where `open`, `write`, `exec`, `getenv` and `setTimeout` live. It is not vendore
 and it is not compiled. ECMAScript itself defines no I/O at all, so once it is
 gone there is nothing left to deny: the usual escapes have nothing to reach.
 
-    tinjs -e 'std.open("/tmp/x", "w")'     ReferenceError: std is not defined
-    tinjs -e 'os.exec(["/bin/sh"])'        ReferenceError: os is not defined
-    tinjs -e 'require("fs")'               ReferenceError: require is not defined
-    tinjs -e '[].constructor.constructor("return process")()'
+    taujs -e 'std.open("/tmp/x", "w")'     ReferenceError: std is not defined
+    taujs -e 'os.exec(["/bin/sh"])'        ReferenceError: os is not defined
+    taujs -e 'require("fs")'               ReferenceError: require is not defined
+    taujs -e '[].constructor.constructor("return process")()'
                                            ReferenceError: process is not defined
 
-The intrinsics that *are* present are named one at a time in `src/tinjs.c` rather
+The intrinsics that *are* present are named one at a time in `src/taujs.c` rather
 than taken from `JS_NewContext`, so an engine update that adds a new one does not
 add it here until somebody says so.
 
@@ -213,32 +213,32 @@ resolve means nothing to resolve *from*.
 
 ## Getting results out
 
-stdout is the only channel. A script prints what it worked out, tin's `run`
-hands that back, and anything that needs to land on disk is written by tin's own
+stdout is the only channel. A script prints what it worked out, tau's `run`
+hands that back, and anything that needs to land on disk is written by tau's own
 write tool, under the write-root check like every other write.
 
-tin's `capture` puts that stdout in a file rather than in the reply, which is how
+tau's `capture` puts that stdout in a file rather than in the reply, which is how
 one command's output becomes the next one's input. It changes nothing here: the
-path is tin's choice, not the script's, and a script that prints has no idea
-whether anything is catching it. tinjs still cannot name a destination, because
+path is tau's choice, not the script's, and a script that prints has no idea
+whether anything is catching it. taujs still cannot name a destination, because
 it still has no call that names one.
 
-This is deliberate, and it is why tinjs is safe to link even though a general
-interpreter is not. tinjs is not trusted to respect the write roots — it is
+This is deliberate, and it is why taujs is safe to link even though a general
+interpreter is not. taujs is not trusted to respect the write roots — it is
 incapable of writing at all, so the question never arises. It stays true no matter
 what the model puts in the script.
 
 ## Limits
 
-There is no time or memory limit by default. Under tin, `exec.timeoutMs` is
+There is no time or memory limit by default. Under tau, `exec.timeoutMs` is
 already the outer bound on every command, and a second, shorter one that only
-tinjs has is a thing to decide on purpose rather than inherit — so the defaults
-are commented out in `src/tinjs.c` rather than deleted, waiting on that decision.
+taujs has is a thing to decide on purpose rather than inherit — so the defaults
+are commented out in `src/taujs.c` rather than deleted, waiting on that decision.
 
 Both are still implemented, and still there when you want them:
 
 ```sh
-tinjs --timeout 30 --memory 512 summarise.js big.log
+taujs --timeout 30 --memory 512 summarise.js big.log
 ```
 
 The timeout reaches into the regular expression engine too, so catastrophic
@@ -261,9 +261,9 @@ file and zip-archive code compiled out, and the `.xz` decoder in
 [`xz/`](xz/VENDORED.md), a few more with nothing to compile out.
 
 ```sh
-cmake -S tinjs -B tinjs/build
-cmake --build tinjs/build --config Release
-ctest --test-dir tinjs/build -C Release --output-on-failure
+cmake -S taujs -B taujs/build
+cmake --build taujs/build --config Release
+ctest --test-dir taujs/build -C Release --output-on-failure
 ```
 
 The `--config`/`-C` pair is what makes that Release everywhere. Single-config
@@ -277,7 +277,7 @@ That is a ~1 MB single-file binary with no runtime of its own to find. Then link
 it in like anything else:
 
 ```sh
-ln -s /path/to/tin/tinjs/build/tinjs ~/tinbin/tinjs
+ln -s /path/to/tau/taujs/build/taujs ~/taubin/taujs
 ```
 
 On Windows the entry needs its extension, because that is the name the model
@@ -285,15 +285,15 @@ calls, and the multi-config generator puts the binary in a subdirectory named
 for the configuration:
 
 ```bat
-mklink %USERPROFILE%\tinbin\tinjs.exe C:\work\tin\tinjs\build\Release\tinjs.exe
+mklink %USERPROFILE%\taubin\taujs.exe C:\work\tau\taujs\build\Release\taujs.exe
 ```
 
-tin notices it by name and tells the model what it is, so there is nothing to
+tau notices it by name and tells the model what it is, so there is nothing to
 configure.
 
 ## Tests
 
-`test/suite.js` is tinjs testing itself, and it checks two things: that the
+`test/suite.js` is taujs testing itself, and it checks two things: that the
 batteries work, and that every global which would mean a way out is absent — so a
 version bump that quietly restores one fails the build. `test/cli.sh` covers what
 a script cannot see from inside itself: exit codes, the limits, and stderr.
@@ -301,7 +301,7 @@ a script cannot see from inside itself: exit codes, the limits, and stderr.
 ## Layout
 
     CMakeLists.txt     builds the engine and one executable, and nothing else
-    src/tinjs.c        the hooks, the limits, and the argument handling
+    src/taujs.c        the hooks, the limits, and the argument handling
     src/digest.c       MD5, SHA-1 and SHA-256, pure computation
     src/prelude.js     console, inspect and the friendly names, in JavaScript
     quickjs/           vendored engine, minus its host bindings
@@ -309,6 +309,6 @@ a script cannot see from inside itself: exit codes, the limits, and stderr.
     xz/                vendored XZ Embedded, the .xz decoder
     test/              the two suites and their fixtures
 
-`src/tinjs.c` is the part that has to be audited, so everything that did not have
+`src/taujs.c` is the part that has to be audited, so everything that did not have
 to be in C is in `src/prelude.js` instead, which the build turns into a C array at
 configure time.

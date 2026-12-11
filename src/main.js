@@ -2,7 +2,7 @@ import os from "node:os"
 import path from "node:path"
 import readline from "node:readline/promises"
 import { Agent } from "./agent.js"
-import { buildModel, buildPolicy, defaultTinDir, readConfigFile, saveHostEntry } from "./config.js"
+import { buildModel, buildPolicy, defaultTauDir, readConfigFile, saveHostEntry, saveSearchEnabled } from "./config.js"
 import { NetGate } from "./net.js"
 import { buildSystemPrompt, loadContextFiles } from "./prompt.js"
 import { listCommands, resetCaptureSequence } from "./run.js"
@@ -16,9 +16,9 @@ import { PrintRenderer, Renderer } from "./ui/render.js"
 import { Repl } from "./ui/repl.js"
 import { Term } from "./ui/term.js"
 
-export const USAGE = `usage: tin [-r | -c] [DIR...]
-       tin -p PROMPT [DIR...]
-       tin --setup
+export const USAGE = `usage: tau [-r | -c] [DIR...]
+       tau -p PROMPT [DIR...]
+       tau --setup
 
   DIR             a directory the model may also write in, for this session only
   -r, --resume    pick one of this directory's sessions to pick up again
@@ -27,9 +27,9 @@ export const USAGE = `usage: tin [-r | -c] [DIR...]
   --model NAME    use this model name instead of the config's
   --endpoint URL  use this endpoint instead of the config's
   --context N     use this context length instead of the config's
-  --setup         make ~/tinbin and link the wrappers, inert commands and tinjs
+  --setup         make ~/taubin and link the wrappers, inert commands and taujs
 
-The model is the "model" block of ~/.tin/config.json.
+The model is the "model" block of ~/.tau/config.json.
 `
 
 const EXAMPLE_CONFIG = `{
@@ -40,50 +40,53 @@ const EXAMPLE_CONFIG = `{
   }
 }`
 
-/** Run tin. Resolves to the process exit code. */
+/** Run tau. Resolves to the process exit code. */
 export async function main({ extraWriteRoots = [], resume, continueLast, print, overrides = {} }) {
     const cwd = process.cwd()
     const home = os.homedir()
-    const tinDir = defaultTinDir(home)
-    const configPath = path.join(tinDir, "config.json")
+    const tauDir = defaultTauDir(home)
+    const configPath = path.join(tauDir, "config.json")
 
     const warnings = []
     const file = readConfigFile(configPath, undefined, warnings)
     const { model, problems } = buildModel(file, overrides)
     if (!model) {
         process.stderr.write(
-            `tin: no usable model in ${configPath}:\n${problems.map((p) => `  - ${p}`).join("\n")}\n\n` +
+            `tau: no usable model in ${configPath}:\n${problems.map((p) => `  - ${p}`).join("\n")}\n\n` +
                 `A minimal config looks like this:\n\n${EXAMPLE_CONFIG}\n\n` +
-                `If lui runs your model, run \`lui set harness.tin.enabled true\` and lui will write the model block once the model is Ready.\n`
+                `If lui runs your model, run \`lui set harness.tau.enabled true\` and lui will write the model block once the model is Ready.\n`
         )
         return 1
     }
 
-    const policy = buildPolicy({ cwd, home, tinDir, configPath, file, extraWriteRoots })
+    const policy = buildPolicy({ cwd, home, tauDir, configPath, file, extraWriteRoots })
     warnings.push(...policy.warnings)
     const rgPath = findOnPath("rg")
-    const { tools, missing } = sessionTools({ rgPath, netEnabled: policy.net.enabled })
+    // search needs someone at the browser, so a -p run never has it.
+    const toolsNow = () =>
+        sessionTools({ rgPath, netEnabled: policy.net.enabled, searchEnabled: policy.search.enabled && print === undefined })
+    const { tools, missing } = toolsNow()
     warnings.push(...missing)
     resetCaptureSequence()
 
     let session
     let messages = []
     if (resume || continueLast) {
-        const sessions = listSessions(tinDir, cwd)
+        const sessions = listSessions(tauDir, cwd)
         if (sessions.length === 0) {
-            process.stderr.write(`tin: there are no sessions for ${cwd} to pick up\n`)
+            process.stderr.write(`tau: there are no sessions for ${cwd} to pick up\n`)
             return 1
         }
         const chosen = continueLast ? sessions[0] : await pickSession(sessions)
         if (!chosen) return 0
         ;({ session, messages } = Session.resume(chosen.file))
     } else {
-        session = Session.create(tinDir, cwd, model)
+        session = Session.create(tauDir, cwd, model)
     }
 
     // Context files and the date are fixed for the session, so the system prompt
     // only changes when the linked commands do.
-    const contextFiles = loadContextFiles(cwd, tinDir)
+    const contextFiles = loadContextFiles(cwd, tauDir)
     const started = new Date()
 
     const term = new Term(print === undefined ? process.stdout : process.stderr)
@@ -97,11 +100,11 @@ export async function main({ extraWriteRoots = [], resume, continueLast, print, 
         try {
             saveHostEntry(configPath, list, entry, policy.net[list])
             policy.net[list].push(entry)
-            renderer.handle({ type: "notice", message: `tin: added ${entry} to net.${list} in ${configPath}` })
+            renderer.handle({ type: "notice", message: `tau: added ${entry} to net.${list} in ${configPath}` })
         } catch (error) {
             renderer.handle({
                 type: "notice",
-                message: `tin: could not save ${entry} to net.${list} in ${configPath} (${error.message}); it holds for this session only`
+                message: `tau: could not save ${entry} to net.${list} in ${configPath} (${error.message}); it holds for this session only`
             })
         }
     })
@@ -113,7 +116,7 @@ export async function main({ extraWriteRoots = [], resume, continueLast, print, 
         cwd,
         gate,
         session,
-        systemPrompt: () => buildSystemPrompt({ cwd, policy, tools, contextFiles, now: started }),
+        systemPrompt: () => buildSystemPrompt({ cwd, policy, tools: agent.tools, contextFiles, now: started }),
         emit: (event) => renderer.handle(event)
     })
     agent.load(messages)
@@ -128,19 +131,25 @@ export async function main({ extraWriteRoots = [], resume, continueLast, print, 
         // Nobody to ask: an unlisted host is simply not reached, and the model is told so.
         const controller = new AbortController()
         process.on("SIGINT", () => controller.abort(new Error("interrupted")))
-        for (const warning of warnings) process.stderr.write(`tin: ${warning}\n`)
+        for (const warning of warnings) process.stderr.write(`tau: ${warning}\n`)
         const outcome = await agent.prompt(print, controller.signal)
         return outcome.error || outcome.aborted ? 1 : 0
     }
 
     if (!process.stdin.isTTY || !process.stdout.isTTY) {
-        process.stderr.write("tin: the interactive mode needs a terminal; use -p for a single non-interactive turn\n")
+        process.stderr.write("tau: the interactive mode needs a terminal; use -p for a single non-interactive turn\n")
         return 2
     }
 
     const keyboard = new Keyboard()
-    const input = new Input({ term, historyFile: path.join(tinDir, "history") })
-    const repl = new Repl({ agent, term, renderer, keyboard, input, policy, model, gate, tinDir, cwd, options })
+    const input = new Input({ term, historyFile: path.join(tauDir, "history") })
+    const setSearch = (enabled) => {
+        const changed = saveSearchEnabled(configPath, enabled)
+        policy.search.enabled = enabled
+        agent.setTools(toolsNow().tools)
+        return changed
+    }
+    const repl = new Repl({ agent, term, renderer, keyboard, input, policy, model, gate, tauDir, cwd, options, setSearch })
     agent.ask = makeAsk({
         term,
         keyboard,

@@ -1,12 +1,12 @@
 #!/bin/sh
 #
-# tin wrapper: read-only git.
+# tau wrapper: read-only git.
 #
-# tin: read-only git — log, diff, show, status, grep, blame and friends; use -C <dir> to reach another repository
+# tau: read-only git — log, diff, show, status, grep, blame and friends; use -C <dir> to reach another repository
 #
 # Link this into your allowlist directory instead of git itself:
 #
-#     ln -s ~/work/tin/wrappers/git ~/tinbin/git
+#     ln -s ~/work/tau/wrappers/git ~/taubin/git
 #
 # Do not also link the real git binary — this wrapper is only worth something if
 # it is the only git the model can reach.
@@ -30,7 +30,7 @@
 # drive, which -C can now reach — an unpacked tarball with its .git still in it,
 # say. Repositories you made, and ones clone made (git writes that config
 # itself), have nothing of the sort. The model can write no config of its own:
-# tin keeps it out of .git and out of your home.
+# tau keeps it out of .git and out of your home.
 
 set -eu
 
@@ -42,7 +42,7 @@ set -eu
 # this script again and recurse.
 
 GIT=""
-for candidate in "${TIN_GIT-}" /usr/bin/git /usr/local/bin/git /opt/homebrew/bin/git /bin/git; do
+for candidate in "${TAU_GIT-}" /usr/bin/git /usr/local/bin/git /opt/homebrew/bin/git /bin/git; do
 	if [ -n "$candidate" ] && [ -x "$candidate" ]; then
 		GIT=$candidate
 		break
@@ -50,11 +50,11 @@ for candidate in "${TIN_GIT-}" /usr/bin/git /usr/local/bin/git /opt/homebrew/bin
 done
 
 die() {
-	printf 'git (tin read-only wrapper): %s\n' "$*" >&2
+	printf 'git (tau read-only wrapper): %s\n' "$*" >&2
 	exit 1
 }
 
-[ -n "$GIT" ] || die "no git binary found. Set TIN_GIT, or edit the candidate list in this script."
+[ -n "$GIT" ] || die "no git binary found. Set TAU_GIT, or edit the candidate list in this script."
 
 # --- policy ---------------------------------------------------------------------
 
@@ -84,7 +84,7 @@ LIST_OPTIONS="
 "
 
 usage() {
-	printf 'git (tin read-only wrapper): allowed subcommands are\n' >&2
+	printf 'git (tau read-only wrapper): allowed subcommands are\n' >&2
 	# shellcheck disable=SC2086
 	printf '  %s\n' $SUBCOMMANDS >&2
 	exit 1
@@ -166,7 +166,7 @@ case "$sub" in
 esac
 
 if ! in_list "$sub" "$SUBCOMMANDS"; then
-	printf 'git (tin read-only wrapper): "%s" is not a read-only subcommand.\n' "$sub" >&2
+	printf 'git (tau read-only wrapper): "%s" is not a read-only subcommand.\n' "$sub" >&2
 	usage
 fi
 
@@ -222,7 +222,7 @@ else
 	set -- "$sub" "$@"
 fi
 
-# Anything git might read out of the environment and turn into a program. tin passes
+# Anything git might read out of the environment and turn into a program. tau passes
 # your environment through, so these arrive if you have them set and this list is the
 # thing that stops them. GIT_EXEC_PATH is the one to notice: it names the directory git
 # loads its own subcommands from, so setting it makes "git log" run git-log from

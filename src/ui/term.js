@@ -2,12 +2,17 @@
  * The terminal, kept simple: colour when it is a terminal and NO_COLOR is unset, a
  * spinner on its own line while something is being waited for, and a record of
  * whether the cursor is at the start of a line so output never lands mid-sentence.
+ *
+ * It also knows whether the last line out was blank, which is what gap() needs to
+ * put exactly one blank line between blocks: asked twice, or after output that
+ * already ended in one, it adds nothing.
  */
 
 const CODES = {
     bold: [1, 22],
     dim: [2, 22],
     italic: [3, 23],
+    underline: [4, 24],
     red: [31, 39],
     green: [32, 39],
     yellow: [33, 39],
@@ -25,6 +30,7 @@ export class Term {
         this.tty = !!out.isTTY
         this.color = this.tty && !process.env.NO_COLOR
         this.atLineStart = true
+        this.blank = true
         this.spinner = undefined
     }
 
@@ -50,7 +56,25 @@ export class Term {
         if (text === "") return
         this.stopSpinner()
         this.out.write(text)
-        this.atLineStart = text.endsWith("\n")
+        const trailing = text.length - text.replace(/\n+$/, "").length
+        if (trailing === text.length) this.blank ||= this.atLineStart || trailing >= 2
+        else this.blank = trailing >= 2
+        this.atLineStart = trailing > 0
+    }
+
+    /** One blank line before the next block, unless the output already ends in one. */
+    gap() {
+        this.newline()
+        if (!this.blank) this.write("\n")
+    }
+
+    /**
+     * Note that something other than this class moved the cursor to a fresh line:
+     * readline echoing the Enter that finished a message, or an editor exiting.
+     */
+    afterInput() {
+        this.atLineStart = true
+        this.blank = false
     }
 
     /** Move to the start of a fresh line if output left the cursor mid-line. */

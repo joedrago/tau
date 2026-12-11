@@ -3,10 +3,10 @@ import path from "node:path"
 import { canonicalize, expandTilde, isInside, segmentsWithin } from "./paths.js"
 
 /*
- * The write gate, and the words tin uses to describe its policy.
+ * The write gate, and the words tau uses to describe its policy.
  *
  * There is no tool gate here any more. Under pi this module decided which of pi's
- * tools the model could call, and denied anything it did not recognise; now that tin
+ * tools the model could call, and denied anything it did not recognise; now that tau
  * is the harness, the tools that exist are exactly the ones in src/tools/, so there
  * is nothing to allow or deny by name.
  */
@@ -31,13 +31,13 @@ function formatRoots(roots) {
  */
 export function checkWritePath(input, policy, cwd) {
     if (typeof input !== "string" || input.trim() === "") {
-        return deny("tin: no path given")
+        return deny("tau: no path given")
     }
     const target = canonicalize(expandTilde(input, policy.home ?? os.homedir()), cwd)
 
     for (const denied of policy.denyPaths) {
         if (isInside(denied, target)) {
-            return { ...deny(`tin: ${target} is part of tin's own configuration and is never writable`), target }
+            return { ...deny(`tau: ${target} is part of tau's own configuration and is never writable`), target }
         }
     }
 
@@ -45,7 +45,7 @@ export function checkWritePath(input, policy, cwd) {
     if (!root) {
         return {
             ...deny(
-                `tin: writing to ${target} is denied — it is outside the writable roots (${formatRoots(policy.writeRoots)}). ` +
+                `tau: writing to ${target} is denied — it is outside the writable roots (${formatRoots(policy.writeRoots)}). ` +
                     `Note that symlinks are resolved first, so the real destination is what counts.`
             ),
             target
@@ -56,7 +56,7 @@ export function checkWritePath(input, policy, cwd) {
     const blocked = segments.find((segment) => policy.denySegments.includes(segment))
     if (blocked) {
         return {
-            ...deny(`tin: writing to ${target} is denied — paths containing "${blocked}" are protected inside ${root}`),
+            ...deny(`tau: writing to ${target} is denied — paths containing "${blocked}" are protected inside ${root}`),
             target
         }
     }
@@ -64,21 +64,21 @@ export function checkWritePath(input, policy, cwd) {
     return { ...allow, target }
 }
 
-/** The allowlist entry that is tinjs. Windows needs the extension to be runnable. */
-const TINJS_ENTRY = /^tinjs(\.exe)?$/i
+/** The allowlist entry that is taujs. Windows needs the extension to be runnable. */
+const TAUJS_ENTRY = /^taujs(\.exe)?$/i
 
 /**
- * What to tell the model about tinjs, when the user has linked it.
+ * What to tell the model about taujs, when the user has linked it.
  *
  * These lines cost tokens in every session that has it, and they earn them back
- * on the first use: a model that does not know tinjs is there reaches for a shell
+ * on the first use: a model that does not know taujs is there reaches for a shell
  * and finds none, and a model that knows only its name reaches for
  * require("fs") and spends a turn learning it is not that kind of interpreter.
  * So the blurb states both halves — everything needed to write a working script
  * on the first attempt, and everything that is pointless to attempt at all.
  */
-export function describeTinjs(commands) {
-    const name = commands.find((command) => TINJS_ENTRY.test(command))
+export function describeTaujs(commands) {
+    const name = commands.find((command) => TAUJS_ENTRY.test(command))
     if (!name) return []
     return [
         `- \`${name}\` is a JavaScript interpreter, for the throwaway scripts that would otherwise want a shell: parsing, reshaping, aggregating and summarising data you have read. Call it as \`run { command: "${name}", args: ["-e", "<code>"] }\`, or \`args: ["script.js", ...]\` for anything longer than a line or two.`,
@@ -90,24 +90,24 @@ export function describeTinjs(commands) {
     ]
 }
 
-/** One-line summary of the policy, for the startup banner and /tin. */
+/** One-line summary of the policy, for the startup banner and /tau. */
 export function describePolicy(policy) {
     const roots = policy.writeRoots.map((root) => path.basename(root)).join(", ") || "none"
-    return `tin: write ${roots} · exec ${policy.execEnabled ? policy.binDir : "off"}`
+    return `tau: write ${roots} · exec ${policy.execEnabled ? policy.binDir : "off"}`
 }
 
 /**
  * The write roots as a session-start banner, marking the ones granted for this
- * session alone. Write roots are the whole of what tin is protecting, so they are
+ * session alone. Write roots are the whole of what tau is protecting, so they are
  * worth stating outright at the top of a session: an extra root is a thing you
  * asked for once and then have to remember.
  */
 export function describeWriteRoots(policy) {
     if (policy.writeRoots.length === 0) {
-        return "tin: nothing is writable in this session"
+        return "tau: nothing is writable in this session"
     }
     const lines = policy.writeRoots.map((root) =>
         policy.extraWriteRoots.includes(root) ? `  ${root}  (this session only)` : `  ${root}`
     )
-    return [`tin: writable ${lines.length === 1 ? "directory" : "directories"}`, ...lines].join("\n")
+    return [`tau: writable ${lines.length === 1 ? "directory" : "directories"}`, ...lines].join("\n")
 }

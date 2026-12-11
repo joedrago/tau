@@ -13,7 +13,7 @@ import { TinDenied } from "./run.js"
  *
  * Everything the person sees goes out through `emit`, as events; the agent knows
  * nothing about terminals. That is what lets the same loop drive the REPL, a
- * one-shot `tin -p`, and the tests.
+ * one-shot `tau -p`, and the tests.
  */
 
 const CANCELLED = "(cancelled by the user before it ran)"
@@ -21,13 +21,12 @@ const CANCELLED = "(cancelled by the user before it ran)"
 export class Agent {
     /**
      * `systemPrompt` is a function, called at the start of every turn: the commands
-     * linked in binDir can change while tin is running, and the model should see
+     * linked in binDir can change while tau is running, and the model should see
      * the list as it is now.
      */
     constructor({ model, tools, policy, cwd, gate, ask, session, systemPrompt, emit = () => {}, fetchImpl }) {
         this.model = model
-        this.tools = tools
-        this.toolsByName = new Map(tools.map((tool) => [tool.name, tool]))
+        this.setTools(tools)
         this.policy = policy
         this.cwd = cwd
         this.gate = gate
@@ -199,6 +198,12 @@ export class Agent {
         return { toolCalls: result.toolCalls }
     }
 
+    /** Change the tools on offer, from the next request on. */
+    setTools(tools) {
+        this.tools = tools
+        this.toolsByName = new Map(tools.map((tool) => [tool.name, tool]))
+    }
+
     /** Run one tool call and return the text the model gets back. */
     async runTool(call, signal) {
         const tool = this.toolsByName.get(call.name)
@@ -222,7 +227,7 @@ export class Agent {
             return content
         }
 
-        this.emit({ type: "tool_start", name: call.name, summary: safeSummary(tool, args) })
+        this.emit({ type: "tool_start", name: call.name, summary: safeSummary(tool, args), spinner: tool.spinner })
         const ctx = {
             ...this.toolContext,
             cwd: this.cwd,

@@ -15,7 +15,7 @@ export function resolvePath(input, cwd) {
 
 /**
  * Find a program on PATH the way a shell would, without starting one. Used for the
- * tools tin runs itself (rg, git), never for the model's commands, which come only
+ * tools tau runs itself (rg, git), never for the model's commands, which come only
  * from binDir.
  */
 export function findOnPath(name, env = process.env) {

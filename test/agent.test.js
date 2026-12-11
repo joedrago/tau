@@ -50,7 +50,7 @@ test("the write gate, as the model meets it: a denial it can read, and nothing w
         assert.deepEqual(outcome, { aborted: false, error: undefined })
         assert.ok(!existsSync(path.join(fx.outside, "pwned.txt")))
         const [result] = toolResults(agent.messages)
-        assert.match(result, /^tin: writing to .* is denied — it is outside the writable roots/)
+        assert.match(result, /^tau: writing to .* is denied — it is outside the writable roots/)
         // The model saw the denial in the next request, attached to its call.
         const second = fake.requests[1].messages
         assert.equal(second.at(-1).role, "tool")
@@ -182,7 +182,7 @@ test("with nobody to ask, an unlisted host is not reached", async () => {
 
 test("a conversation near the context length is compacted, and a resumed session comes back the same", async () => {
     const fx = fixture()
-    const filler = "word ".repeat(400) // ~500 tokens by tin's estimate
+    const filler = "word ".repeat(400) // ~500 tokens by tau's estimate
     const fake = await startFakeModel([
         { text: `first answer ${filler}`, usage: { prompt_tokens: 600, completion_tokens: 500 } },
         // 1400 + 500 is past 2400 less the 600 kept free for the answer.
@@ -196,7 +196,7 @@ test("a conversation near the context length is compacted, and a resumed session
         { text: "third answer" }
     ])
     try {
-        const session = Session.create(fx.tinDir, fx.workspace, { name: "fake" })
+        const session = Session.create(fx.tauDir, fx.workspace, { name: "fake" })
         const { agent, events } = makeAgent(fx, fake, { contextLength: 2400, session })
         await agent.prompt(`one ${filler}`, undefined)
         await agent.prompt(`two ${filler}`, undefined)
@@ -246,14 +246,14 @@ test("a session that stopped mid-tool is repaired so it can be sent again", () =
     )
 })
 
-test("the system prompt lists commands with their own descriptions, and tinjs when it is linked", () => {
+test("the system prompt lists commands with their own descriptions, and taujs when it is linked", () => {
     const fx = fixture()
-    script(fx, "lui-web-search", "#!/bin/sh\n# tin: search the web through lui; one argument, the query\n")
-    script(fx, "tinjs", "#!/bin/sh\n")
+    script(fx, "lui-web-search", "#!/bin/sh\n# tau: search the web through lui; one argument, the query\n")
+    script(fx, "taujs", "#!/bin/sh\n")
     const { tools } = sessionTools({ rgPath: "/usr/bin/rg", netEnabled: true })
     const prompt = buildSystemPrompt({ cwd: fx.workspace, policy: fx.policy, tools, now: new Date("2026-12-11T00:00:00Z") })
     assert.match(prompt, /- lui-web-search — search the web through lui; one argument, the query/)
-    assert.match(prompt, /`tinjs` is a JavaScript interpreter/)
+    assert.match(prompt, /`taujs` is a JavaScript interpreter/)
     assert.match(prompt, /Current date: 2026-12-11/)
     assert.match(prompt, /- run: Run an allowed command \(no shell\)/)
     assert.ok(!/tin_run|tin_fetch|tin_clone|bash/.test(prompt), "no trace of the old names or a shell")

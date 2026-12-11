@@ -5,7 +5,7 @@ import { summaryMessage, summaryText } from "./session.js"
  * Compaction: when the conversation nears the model's context length, everything
  * but the most recent stretch is replaced with a structured summary the model wrote
  * itself. The prompts are pi's, which have been tuned for exactly this; the
- * mechanics are simpler, since tin's history is a plain list.
+ * mechanics are simpler, since tau's history is a plain list.
  */
 
 const SYSTEM = `You are a context summarization assistant. Your task is to read a conversation between a user and an AI coding assistant, then produce a structured summary following the exact format specified.

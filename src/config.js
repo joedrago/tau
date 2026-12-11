@@ -3,9 +3,10 @@ import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { canonicalize, expandTilde, isInside } from "./paths.js"
+import { DEFAULT_SEARCH_PORT } from "./search.js"
 
 /*
- * ~/.tin/config.json. Every field is optional except the model, and every policy
+ * ~/.tau/config.json. Every field is optional except the model, and every policy
  * default is the strict one, so a missing, malformed or partially-written config can
  * only ever leave you more restricted than you asked for, never less.
  *
@@ -17,11 +18,13 @@ import { canonicalize, expandTilde, isInside } from "./paths.js"
  *   model.apiKeyEnv      the name of an environment variable holding the key instead
  *   model.extraBody      merged into every request body, for server-specific knobs
  *
- *   binDir               directory of links to the commands `run` may execute (~/tinbin)
+ *   binDir               directory of links to the commands `run` may execute (~/taubin)
  *   writeRoots           directories the model may write into (the working directory)
  *   denySegments         path segments that are never writable inside a root
  *   exec.*               limits and environment for `run`
  *   net.*                hosts and limits for `fetch` and `clone`
+ *   search.enabled       the `search` tool, through your browser (off; /search enable)
+ *   search.port          the local port the tau-grab bookmarklet sends results to
  *
  * `exec.inheritEnv` is the one default that is not the strict one. What may run at
  * all is the allowlist directory's decision, and an entry there was linked to be
@@ -30,9 +33,9 @@ import { canonicalize, expandTilde, isInside } from "./paths.js"
  * to false to get the built-from-scratch environment, which is what `passEnv` is for.
  */
 
-/** tin's own directory: the config, the session transcripts and the input history. */
-export function defaultTinDir(home = os.homedir()) {
-    return path.join(home, ".tin")
+/** tau's own directory: the config, the session transcripts and the input history. */
+export function defaultTauDir(home = os.homedir()) {
+    return path.join(home, ".tau")
 }
 
 export const DEFAULT_DENY_SEGMENTS = [".git", ".pi", ".agents"]
@@ -82,11 +85,11 @@ const DEFAULT_EXEC = {
     // real log is not. In practice exec.timeoutMs binds first for most commands.
     maxCaptureBytes: 4 * 1024 ** 3,
 
-    // The child inherits tin's environment. The allowlist directory is what decides
+    // The child inherits tau's environment. The allowlist directory is what decides
     // whether a program runs at all, and everything in it was linked on the
     // understanding that it can do what that program can do — so a wrapper there
     // calling realpath, or reading a variable that was set in the shell that started
-    // tin, is the design working rather than a hole in it. See buildChildEnv.
+    // tau, is the design working rather than a hole in it. See buildChildEnv.
     inheritEnv: true,
     passEnv: DEFAULT_PASS_ENV,
 
@@ -137,7 +140,7 @@ const DEFAULT_NET = {
  * It sits under the OS temp directory rather than inside a write root, which
  * settles three things at once: capture adds nothing to what the model may write,
  * a result cannot be rewritten after the fact to say something it did not say,
- * and reads are unrestricted anyway, so tinjs and the read tool reach a capture
+ * and reads are unrestricted anyway, so taujs and the read tool reach a capture
  * file without needing a special case for it.
  *
  * Nothing is created here. The name is random rather than derived from the
@@ -146,7 +149,7 @@ const DEFAULT_NET = {
  * already sitting at the name.
  */
 function defaultCaptureDir() {
-    return path.join(os.tmpdir(), `tin-${randomBytes(9).toString("hex")}`)
+    return path.join(os.tmpdir(), `tau-${randomBytes(9).toString("hex")}`)
 }
 
 function defaultIsDirectory(p) {
@@ -246,8 +249,8 @@ export function buildPolicy(options) {
     const { cwd, home, readFile = (p) => readFileSync(p, "utf8"), isDirectory = defaultIsDirectory } = options
 
     const warnings = []
-    const tinDir = options.tinDir ?? defaultTinDir(home)
-    const configPath = options.configPath ?? path.join(tinDir, "config.json")
+    const tauDir = options.tauDir ?? defaultTauDir(home)
+    const configPath = options.configPath ?? path.join(tauDir, "config.json")
     const file = options.file ?? readConfigFile(configPath, readFile, warnings)
 
     const workspace = canonicalize(cwd, cwd)
@@ -286,7 +289,7 @@ export function buildPolicy(options) {
         warnings.push("no usable write roots — all writes will be denied")
     }
 
-    const binDir = canonicalize(expandTilde(file.binDir ?? path.join(home, "tinbin"), home), cwd)
+    const binDir = canonicalize(expandTilde(file.binDir ?? path.join(home, "taubin"), home), cwd)
 
     let execEnabled = true
     if (!isDirectory(binDir)) {
@@ -302,15 +305,15 @@ export function buildPolicy(options) {
 
     const denySegments = stringArray(file.denySegments) ?? DEFAULT_DENY_SEGMENTS
 
-    // Never writable, whatever the roots say: tin's own directory and the command
-    // allowlist. tin's directory holds the config, which is how the policy gets
+    // Never writable, whatever the roots say: tau's own directory and the command
+    // allowlist. tau's directory holds the config, which is how the policy gets
     // rewritten rather than worked within, and the session transcripts, which a
     // session that could edit them could launder a past result through. The config
     // file is listed on its own as well, in case it was pointed somewhere else, and
     // both are listed as written and as resolved, so a config that is a symlink into
     // your dotfiles is protected at both ends.
     //
-    // tin's own source is deliberately not on this list. The write roots already say
+    // tau's own source is deliberately not on this list. The write roots already say
     // what may be written: if you are working somewhere else, this repository is not
     // a root and is safe by not being one, and if you are working in it, editing it
     // is the entire point of being there.
@@ -320,7 +323,7 @@ export function buildPolicy(options) {
     // a result past the person reading the transcript.
     const captureDir = options.captureDir ?? defaultCaptureDir()
     const denyPaths = [
-        ...new Set([tinDir, canonicalize(tinDir, cwd), configPath, canonicalize(configPath, cwd), binDir, captureDir])
+        ...new Set([tauDir, canonicalize(tauDir, cwd), configPath, canonicalize(configPath, cwd), binDir, captureDir])
     ]
 
     const exec = {
@@ -353,6 +356,16 @@ export function buildPolicy(options) {
         maxFetchBytes: positiveNumber(file.net?.maxFetchBytes, DEFAULT_NET.maxFetchBytes)
     }
 
+    const port = file.search?.port
+    const portValid = Number.isInteger(port) && port > 0 && port < 65536
+    if (port !== undefined && !portValid) {
+        warnings.push(`${configPath}: search.port must be a port number — using ${DEFAULT_SEARCH_PORT}`)
+    }
+    const search = {
+        enabled: file.search?.enabled === true,
+        port: portValid ? port : DEFAULT_SEARCH_PORT
+    }
+
     return {
         workspace,
         writeRoots,
@@ -364,8 +377,9 @@ export function buildPolicy(options) {
         execEnabled,
         exec,
         net,
+        search,
         home,
-        tinDir,
+        tauDir,
         configPath,
         warnings
     }
@@ -375,7 +389,7 @@ export function buildPolicy(options) {
  * Add a host to net.allowHosts or net.denyHosts in the config, for an "Always allow"
  * or "Always deny" answer.
  *
- * tin is the one writing here, on the user's say-so from a prompt; the model still
+ * tau is the one writing here, on the user's say-so from a prompt; the model still
  * has no way to reach this file. Everything else in it is left as it was. When the
  * file has no such list of its own, the list written out is the one in force plus
  * the new host — for allowHosts that is the built-in hosts, since a list in the
@@ -386,6 +400,27 @@ export function buildPolicy(options) {
  * symlink into someone's dotfiles stays one.
  */
 export function saveHostEntry(configPath, list, entry, inForce) {
+    updateConfigSection(configPath, "net", (net) => {
+        const hosts = stringArray(net[list]) ?? [...inForce]
+        if (!hosts.includes(entry)) hosts.push(entry)
+        return { ...net, [list]: hosts }
+    })
+}
+
+/**
+ * Turn the search tool on or off in the config, for /search enable and disable.
+ * Asking for what is already set leaves the file untouched. Returns whether it
+ * changed anything.
+ */
+export function saveSearchEnabled(configPath, enabled) {
+    return updateConfigSection(configPath, "search", (search) => ({ ...search, enabled }))
+}
+
+/**
+ * Rewrite one top-level object of the config through `change`, leaving the rest of
+ * the file as it was. Returns false, writing nothing, when nothing changed.
+ */
+function updateConfigSection(configPath, key, change) {
     let raw
     try {
         raw = readFileSync(configPath, "utf8")
@@ -397,17 +432,18 @@ export function saveHostEntry(configPath, list, entry, inForce) {
     if (!isPlainObject(config)) {
         throw new Error(`${configPath} is not a JSON object`)
     }
-    const net = config.net ?? {}
-    if (!isPlainObject(net)) {
-        throw new Error(`${configPath}: net is not an object`)
+    const section = config[key] ?? {}
+    if (!isPlainObject(section)) {
+        throw new Error(`${configPath}: ${key} is not an object`)
     }
 
-    const hosts = stringArray(net[list]) ?? [...inForce]
-    if (!hosts.includes(entry)) hosts.push(entry)
-    config.net = { ...net, [list]: hosts }
+    const updated = change(section)
+    if (JSON.stringify(updated) === JSON.stringify(config[key])) return false
+    config[key] = updated
 
     // Keep whatever indentation the file was written with.
     const indent = raw?.match(/^([ \t]+)\S/m)?.[1] ?? "  "
     mkdirSync(path.dirname(configPath), { recursive: true })
     writeFileSync(configPath, `${JSON.stringify(config, null, indent)}\n`)
+    return true
 }

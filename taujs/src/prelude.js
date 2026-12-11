@@ -1,13 +1,13 @@
-// The friendly half of tinjs, built on the handful of raw hooks the C side leaves
-// in globalThis.__tin. Everything here could have been written in C; none of it
+// The friendly half of taujs, built on the handful of raw hooks the C side leaves
+// in globalThis.__tau. Everything here could have been written in C; none of it
 // needed to be, and the C surface is the part that has to be audited, so it stays
 // as small as it can be. The hooks are removed from the global object once this
 // closure has captured them.
 (function () {
 	"use strict";
 
-	const raw = globalThis.__tin;
-	delete globalThis.__tin;
+	const raw = globalThis.__tau;
+	delete globalThis.__tau;
 
 	const writeOut = raw.write;
 	const writeErr = raw.writeErr;
@@ -200,7 +200,7 @@
 	};
 
 	// The ways data gets in. There is deliberately no counterpart that puts any
-	// back out to disk: stdout is the only channel tinjs writes to.
+	// back out to disk: stdout is the only channel taujs writes to.
 	globalThis.read = raw.read;
 	globalThis.readBytes = raw.readBytes;
 

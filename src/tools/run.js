@@ -28,7 +28,7 @@ export const run = {
             capture: {
                 type: "boolean",
                 description:
-                    "Write this command's stdout to a file instead of returning all of it. The result gives you the file's path, size and first lines; pass that path to another command (tinjs reads a large file with lines()) to work on the whole thing. Use it when the output is large or is meant as input to the next step. stderr comes back either way."
+                    "Write this command's stdout to a file instead of returning all of it. The result gives you the file's path, size and first lines; pass that path to another command (taujs reads a large file with lines()) to work on the whole thing. Use it when the output is large or is meant as input to the next step. stderr comes back either way."
             }
         },
         required: ["command"]

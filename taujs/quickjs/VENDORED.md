@@ -25,6 +25,6 @@ command-line tools, the test262 runner, the fuzzers, and the examples.
 ## Updating
 
 Download the new tarball, replace the files listed above, and run the tests. The
-list of intrinsics in `../src/tinjs.c` is written out by name on purpose — if a
-release adds one, it does not appear in tinjs until somebody adds it there and
+list of intrinsics in `../src/taujs.c` is written out by name on purpose — if a
+release adds one, it does not appear in taujs until somebody adds it there and
 says why.

@@ -11,23 +11,23 @@ import path from "node:path"
  *                                                       `keep` messages was replaced
  *                                                       by `summary`
  *
- * They live under ~/.tin/sessions/<working directory, flattened>/, which is inside
- * tin's own directory and so never writable by the model: a transcript it could edit
+ * They live under ~/.tau/sessions/<working directory, flattened>/, which is inside
+ * tau's own directory and so never writable by the model: a transcript it could edit
  * would be a way to rewrite what it had been told.
  *
- * History is a line, not a tree. There is no branching and no export; `tin -r` and
- * `tin -c` pick a file up again where it stopped.
+ * History is a line, not a tree. There is no branching and no export; `tau -r` and
+ * `tau -c` pick a file up again where it stopped.
  */
 
 const VERSION = 1
 
 /** The directory a working directory's sessions live in, named the way pi named them. */
-export function sessionDir(tinDir, cwd) {
+export function sessionDir(tauDir, cwd) {
     const flat = path
         .resolve(cwd)
         .replace(/^[A-Za-z]:/, (drive) => drive[0])
         .replace(/[^A-Za-z0-9]+/g, "-")
-    return path.join(tinDir, "sessions", `-${flat}-`)
+    return path.join(tauDir, "sessions", `-${flat}-`)
 }
 
 /** The message that stands in for everything a compaction summarised. */
@@ -49,7 +49,7 @@ export function summaryText(message) {
 export class Session {
     /**
      * A session writing to `file`. Nothing is created until the first message, so
-     * starting tin and quitting leaves nothing behind.
+     * starting tau and quitting leaves nothing behind.
      */
     constructor(file, header) {
         this.file = file
@@ -57,9 +57,9 @@ export class Session {
         this.started = false
     }
 
-    static create(tinDir, cwd, model) {
+    static create(tauDir, cwd, model) {
         const stamp = new Date().toISOString().replace(/[:.]/g, "-")
-        const file = path.join(sessionDir(tinDir, cwd), `${stamp}.jsonl`)
+        const file = path.join(sessionDir(tauDir, cwd), `${stamp}.jsonl`)
         return new Session(file, { type: "session", version: VERSION, cwd, model: model.name, started: new Date().toISOString() })
     }
 
@@ -105,7 +105,7 @@ export class Session {
 }
 
 /**
- * A transcript that stopped between a tool call and its result — tin was killed
+ * A transcript that stopped between a tool call and its result — tau was killed
  * mid-tool — cannot be sent as it is, since every call needs an answer. Any call
  * left without one gets a result saying so.
  */
@@ -113,7 +113,7 @@ export function answerDanglingToolCalls(messages) {
     const out = []
     let pending = []
     const answerPending = () => {
-        for (const id of pending) out.push({ role: "tool", tool_call_id: id, content: "(tin stopped before this call finished)" })
+        for (const id of pending) out.push({ role: "tool", tool_call_id: id, content: "(tau stopped before this call finished)" })
         pending = []
     }
     for (const message of messages) {
@@ -130,8 +130,8 @@ export function answerDanglingToolCalls(messages) {
 }
 
 /** This directory's sessions, newest first, with enough to recognise each by. */
-export function listSessions(tinDir, cwd) {
-    const dir = sessionDir(tinDir, cwd)
+export function listSessions(tauDir, cwd) {
+    const dir = sessionDir(tauDir, cwd)
     let names
     try {
         names = readdirSync(dir).filter((name) => name.endsWith(".jsonl"))

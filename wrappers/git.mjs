@@ -1,17 +1,17 @@
 #!/usr/bin/env node
 //
-// tin wrapper: read-only git.
+// tau wrapper: read-only git.
 //
-// tin: read-only git — log, diff, show, status, grep, blame and friends; use -C <dir> to reach another repository
+// tau: read-only git — log, diff, show, status, grep, blame and friends; use -C <dir> to reach another repository
 //
 // This is the same policy as `wrappers/git`, written for Node so that it can run on
 // Windows, where there is no shebang line and no POSIX shell to host the sh version.
 // Link it into your allowlist directory instead of git itself:
 //
-//     mklink %USERPROFILE%\tinbin\git.mjs C:\work\tin\wrappers\git.mjs      (Windows)
-//     ln -s ~/work/tin/wrappers/git.mjs ~/tinbin/git.mjs                    (elsewhere)
+//     mklink %USERPROFILE%\taubin\git.mjs C:\work\tau\wrappers\git.mjs      (Windows)
+//     ln -s ~/work/tau/wrappers/git.mjs ~/taubin/git.mjs                    (elsewhere)
 //
-// The model calls it by the name in the directory, so `git.mjs`. tin starts a .mjs
+// The model calls it by the name in the directory, so `git.mjs`. tau starts a .mjs
 // entry on Windows with the node it is itself running on; everywhere else the shebang
 // and the executable bit do it.
 //
@@ -35,7 +35,7 @@
 // .git/config of a repository someone else put on your drive, which -C can now reach —
 // an unpacked tarball with its .git still in it, say. Repositories you made, and ones
 // clone made (git writes that config itself), have nothing of the sort. The model
-// can write no config of its own: tin keeps it out of .git and out of your home.
+// can write no config of its own: tau keeps it out of .git and out of your home.
 //
 // Keep this and `wrappers/git` in step. They are one policy in two languages, and a
 // rule added to one of them is missing from the other until it is added there too.
@@ -45,7 +45,7 @@ import { existsSync, realpathSync } from "node:fs"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
 
-const NAME = "git (tin read-only wrapper)"
+const NAME = "git (tau read-only wrapper)"
 
 export class Refused extends Error {}
 
@@ -63,20 +63,20 @@ function refuse(message) {
 function gitCandidates(env) {
     if (process.platform === "win32") {
         return [
-            env.TIN_GIT,
+            env.TAU_GIT,
             "C:\\Program Files\\Git\\cmd\\git.exe",
             "C:\\Program Files (x86)\\Git\\cmd\\git.exe",
             env.ProgramW6432 && path.join(env.ProgramW6432, "Git", "cmd", "git.exe"),
             env.LOCALAPPDATA && path.join(env.LOCALAPPDATA, "Programs", "Git", "cmd", "git.exe")
         ]
     }
-    return [env.TIN_GIT, "/usr/bin/git", "/usr/local/bin/git", "/opt/homebrew/bin/git", "/bin/git"]
+    return [env.TAU_GIT, "/usr/bin/git", "/usr/local/bin/git", "/opt/homebrew/bin/git", "/bin/git"]
 }
 
 export function findGit(env = process.env) {
     const found = gitCandidates(env).find((candidate) => candidate && existsSync(candidate))
     if (!found) {
-        refuse("no git binary found. Set TIN_GIT, or edit the candidate list in this script.")
+        refuse("no git binary found. Set TAU_GIT, or edit the candidate list in this script.")
     }
     return found
 }
@@ -357,7 +357,7 @@ function main(argv) {
 }
 
 // Run only when started as a program. Importing this file — the tests do — must not
-// launch git. argv[1] is the allowlist entry tin spawned, which is a link to this
+// launch git. argv[1] is the allowlist entry tau spawned, which is a link to this
 // file, so it is resolved before the comparison; import.meta.url already is.
 const entry = process.argv[1]
 if (entry && existsSync(entry) && import.meta.url === pathToFileURL(realpathSync(entry)).href) {

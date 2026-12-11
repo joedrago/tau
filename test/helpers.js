@@ -6,7 +6,7 @@ import { buildPolicy } from "../src/config.js"
 /**
  * Build a throwaway home + workspace:
  *
- *   <root>/home/tinbin/        allowlist directory
+ *   <root>/home/taubin/        allowlist directory
  *   <root>/home/work/          the workspace (write root)
  *   <root>/home/work/escape -> <root>/outside   a symlink out of the workspace
  *   <root>/outside/            everything the model must not reach
@@ -16,27 +16,27 @@ export function fixture(config) {
     // Canonicalized up front: buildPolicy resolves symlinks, and on macOS the temp
     // directory is reached through one (/var -> /private/var), so a fixture that kept
     // the path it was handed would never match the policy it built.
-    const root = realpathSync(mkdtempSync(path.join(os.tmpdir(), "tin-test-")))
+    const root = realpathSync(mkdtempSync(path.join(os.tmpdir(), "tau-test-")))
     const home = path.join(root, "home")
-    const tinDir = path.join(home, ".tin")
+    const tauDir = path.join(home, ".tau")
     const workspace = path.join(home, "work")
-    const binDir = path.join(home, "tinbin")
+    const binDir = path.join(home, "taubin")
     const outside = path.join(root, "outside")
     // Named but not created: making it on first use is part of what is under test,
     // and a session that captures nothing should leave nothing behind.
     const captureDir = path.join(root, "captures")
 
-    for (const dir of [tinDir, workspace, binDir, outside, path.join(workspace, ".git")]) {
+    for (const dir of [tauDir, workspace, binDir, outside, path.join(workspace, ".git")]) {
         mkdirSync(dir, { recursive: true })
     }
     symlinkSync(outside, path.join(workspace, "escape"))
     writeFileSync(path.join(outside, "secret.txt"), "secret\n")
 
-    const configPath = path.join(tinDir, "config.json")
+    const configPath = path.join(tauDir, "config.json")
     if (config) writeFileSync(configPath, JSON.stringify(config))
 
-    const policy = buildPolicy({ cwd: workspace, home, tinDir, configPath, captureDir })
-    return { root, home, tinDir, workspace, binDir, outside, captureDir, policy }
+    const policy = buildPolicy({ cwd: workspace, home, tauDir, configPath, captureDir })
+    return { root, home, tauDir, workspace, binDir, outside, captureDir, policy }
 }
 
 /** Link a real executable into the fixture's allowlist directory. */

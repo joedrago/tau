@@ -1,17 +1,17 @@
 {
-    "name": "tin",
+    "name": "tau",
     "version": "0.2.0",
-    "description": "A small coding agent for local models: read anywhere, write only in the workspace, execute only what you have symlinked into ~/tinbin",
+    "description": "A small coding agent for local models: read anywhere, write only in the workspace, execute only what you have symlinked into ~/taubin",
     "type": "module",
     "private": true,
     "bin": {
-        "tin": "./bin/tin.js"
+        "tau": "./bin/tau.js"
     },
     "engines": {
         "node": ">=22"
     },
     "scripts": {
-        "setup": "node ./bin/tin.js --setup",
+        "setup": "node ./bin/tau.js --setup",
         "test": "node --test test/*.test.js",
         "format": "prettier --write .",
         "lint": "eslint ."

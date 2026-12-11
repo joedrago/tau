@@ -6,7 +6,7 @@ import { formatSize } from "../text.js"
 
 // O_NOFOLLOW where the platform has it: the final component is opened as itself, so
 // a symlink put there after the check is refused rather than followed. Windows has
-// no such flag, and no way for anything tin allows to make a symlink there either.
+// no such flag, and no way for anything tau allows to make a symlink there either.
 const NOFOLLOW = constants.O_NOFOLLOW ?? 0
 
 /**
@@ -31,7 +31,7 @@ export function writeChecked(input, content, ctx) {
     const second = checkWritePath(input, ctx.policy, ctx.cwd)
     if (!second.allow) throw new TinDenied(second.reason)
     if (second.target !== first.target) {
-        throw new TinDenied(`tin: ${input} resolved to a different place while it was being written; nothing was written.`)
+        throw new TinDenied(`tau: ${input} resolved to a different place while it was being written; nothing was written.`)
     }
 
     const fd = openSync(second.target, constants.O_WRONLY | constants.O_CREAT | constants.O_TRUNC | NOFOLLOW, 0o666)

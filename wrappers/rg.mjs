@@ -1,17 +1,17 @@
 #!/usr/bin/env node
 //
-// tin wrapper: ripgrep with its two ways out closed.
+// tau wrapper: ripgrep with its two ways out closed.
 //
-// tin: ripgrep, without --pre and --hostname-bin
+// tau: ripgrep, without --pre and --hostname-bin
 //
 // This is the same policy as `wrappers/rg`, written for Node so that it can run on
 // Windows, where there is no shebang line and no POSIX shell to host the sh version.
 // Link it into your allowlist directory instead of rg itself:
 //
-//     mklink %USERPROFILE%\tinbin\rg.mjs C:\work\tin\wrappers\rg.mjs      (Windows)
-//     ln -s ~/work/tin/wrappers/rg.mjs ~/tinbin/rg.mjs                    (elsewhere)
+//     mklink %USERPROFILE%\taubin\rg.mjs C:\work\tau\wrappers\rg.mjs      (Windows)
+//     ln -s ~/work/tau/wrappers/rg.mjs ~/taubin/rg.mjs                    (elsewhere)
 //
-// The model calls it by the name in the directory, so `rg.mjs`. tin starts a .mjs
+// The model calls it by the name in the directory, so `rg.mjs`. tau starts a .mjs
 // entry on Windows with the node it is itself running on; everywhere else the shebang
 // and the executable bit do it.
 //
@@ -27,7 +27,7 @@
 //   --hostname-bin COMMAND runs COMMAND to find the hostname, for hyperlinks
 //
 // A third route is not a flag at all: rg reads a config file named by
-// RIPGREP_CONFIG_PATH and takes flags — including --pre — out of it. tin used to build
+// RIPGREP_CONFIG_PATH and takes flags — including --pre — out of it. tau used to build
 // its children an environment from scratch, which closed this by accident; it now passes
 // yours through, so the variable does arrive. This wrapper never relied on that either
 // way, on the grounds that being correct only because of something another file does is a
@@ -37,7 +37,7 @@
 // -z/--search-zip is left alone deliberately. It runs a decompressor it finds on PATH,
 // picked from the file's extension rather than from anything in the arguments — so the
 // most it reaches is gzip, xz, zstd and their few siblings, never a program named by
-// whoever called this. Set exec.inheritEnv false in tin.json if you want that narrowed to
+// whoever called this. Set exec.inheritEnv false in tau.json if you want that narrowed to
 // the decompressors you have allowlisted yourself.
 //
 // Keep this and `wrappers/rg` in step. They are one policy in two languages, and a rule
@@ -47,7 +47,7 @@ import { spawnSync } from "node:child_process"
 import { existsSync, realpathSync } from "node:fs"
 import { pathToFileURL } from "node:url"
 
-const NAME = "rg (tin wrapper)"
+const NAME = "rg (tau wrapper)"
 
 export class Refused extends Error {}
 
@@ -65,19 +65,19 @@ function refuse(message) {
 function rgCandidates(env) {
     if (process.platform === "win32") {
         return [
-            env.TIN_RG,
+            env.TAU_RG,
             env.ProgramW6432 && `${env.ProgramW6432}\\ripgrep\\rg.exe`,
             env.LOCALAPPDATA && `${env.LOCALAPPDATA}\\Programs\\ripgrep\\rg.exe`,
             "C:\\ProgramData\\chocolatey\\bin\\rg.exe"
         ]
     }
-    return [env.TIN_RG, "/usr/bin/rg", "/usr/local/bin/rg", "/opt/homebrew/bin/rg", "/bin/rg", "/snap/bin/rg"]
+    return [env.TAU_RG, "/usr/bin/rg", "/usr/local/bin/rg", "/opt/homebrew/bin/rg", "/bin/rg", "/snap/bin/rg"]
 }
 
 export function findRg(env = process.env) {
     const found = rgCandidates(env).find((candidate) => candidate && existsSync(candidate))
     if (!found) {
-        refuse("no rg binary found. Set TIN_RG, or edit the candidate list in this script.")
+        refuse("no rg binary found. Set TAU_RG, or edit the candidate list in this script.")
     }
     return found
 }
@@ -155,7 +155,7 @@ export function main(argv) {
 }
 
 // Run only when started as a program. Importing this file — the tests do — must not
-// launch rg. argv[1] is the allowlist entry tin spawned, which is a link to this file,
+// launch rg. argv[1] is the allowlist entry tau spawned, which is a link to this file,
 // so it is resolved before the comparison; import.meta.url already is.
 const entry = process.argv[1]
 if (entry && existsSync(entry) && import.meta.url === pathToFileURL(realpathSync(entry)).href) {

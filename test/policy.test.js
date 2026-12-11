@@ -3,7 +3,7 @@ import path from "node:path"
 import { test } from "node:test"
 import { canonicalize, expandTilde, isInside } from "../src/paths.js"
 import { buildPolicy } from "../src/config.js"
-import { checkWritePath, describeTinjs, describeWriteRoots } from "../src/policy.js"
+import { checkWritePath, describeTaujs, describeWriteRoots } from "../src/policy.js"
 import { fixture } from "./helpers.js"
 
 function writable(target, fx = fixture()) {
@@ -66,22 +66,22 @@ test("protected segments are denied at any depth", () => {
     }
 })
 
-test("tin's own directory, config and command directory are never writable", () => {
+test("tau's own directory, config and command directory are never writable", () => {
     const fx = fixture({ writeRoots: ["~"] })
-    const sessions = path.join(fx.tinDir, "sessions", "x", "1.jsonl")
-    for (const target of [fx.policy.configPath, sessions, path.join(fx.tinDir, "history"), path.join(fx.binDir, "sh")]) {
+    const sessions = path.join(fx.tauDir, "sessions", "x", "1.jsonl")
+    for (const target of [fx.policy.configPath, sessions, path.join(fx.tauDir, "history"), path.join(fx.binDir, "sh")]) {
         const decision = checkWritePath(target, fx.policy, fx.workspace)
         assert.equal(decision.allow, false, target)
         assert.match(decision.allow === false ? decision.reason : "", /never writable/)
     }
 })
 
-test("tin's own source is writable when it is where you are working", () => {
-    // tin used to protect its own directory unconditionally. It no longer does, and
+test("tau's own source is writable when it is where you are working", () => {
+    // tau used to protect its own directory unconditionally. It no longer does, and
     // does not need to: the write roots already answer the question, and a session
     // pointed at this repository is one that means to edit it.
     const fx = fixture()
-    assert.deepEqual(fx.policy.denyPaths, [fx.tinDir, fx.policy.configPath, fx.binDir, fx.policy.captureDir])
+    assert.deepEqual(fx.policy.denyPaths, [fx.tauDir, fx.policy.configPath, fx.binDir, fx.policy.captureDir])
     assert.equal(checkWritePath(path.join(fx.workspace, "src", "policy.js"), fx.policy, fx.workspace).allow, true)
 })
 
@@ -103,7 +103,7 @@ test("the session banner marks the roots that are only there for this session", 
     const policy = buildPolicy({
         cwd: fx.workspace,
         home: fx.home,
-        tinDir: fx.tinDir,
+        tauDir: fx.tauDir,
         configPath: fx.policy.configPath,
         extraWriteRoots: [fx.outside]
     })
@@ -117,25 +117,25 @@ test("the session banner says nothing is writable rather than listing an empty s
     assert.match(describeWriteRoots(fx.policy), /nothing is writable/)
 })
 
-test("the tinjs blurb appears only when tinjs is actually linked", () => {
-    assert.deepEqual(describeTinjs([]), [])
-    assert.deepEqual(describeTinjs(["git", "rg", "jq"]), [])
-    // A name that merely starts with tinjs is a different command.
-    assert.deepEqual(describeTinjs(["tinjs-old", "tinjsx"]), [])
+test("the taujs blurb appears only when taujs is actually linked", () => {
+    assert.deepEqual(describeTaujs([]), [])
+    assert.deepEqual(describeTaujs(["git", "rg", "jq"]), [])
+    // A name that merely starts with taujs is a different command.
+    assert.deepEqual(describeTaujs(["taujs-old", "taujsx"]), [])
 
-    const blurb = describeTinjs(["git", "tinjs"]).join("\n")
-    assert.match(blurb, /`tinjs` is a JavaScript interpreter/)
+    const blurb = describeTaujs(["git", "taujs"]).join("\n")
+    assert.match(blurb, /`taujs` is a JavaScript interpreter/)
 })
 
-test("the tinjs blurb calls the command by the name it is linked under", () => {
+test("the taujs blurb calls the command by the name it is linked under", () => {
     // Windows entries carry the extension, and that is the name the model must use.
-    const blurb = describeTinjs(["rg.exe", "tinjs.exe"]).join("\n")
-    assert.match(blurb, /command: "tinjs\.exe"/)
-    assert.ok(!blurb.includes('command: "tinjs"'))
+    const blurb = describeTaujs(["rg.exe", "taujs.exe"]).join("\n")
+    assert.match(blurb, /command: "taujs\.exe"/)
+    assert.ok(!blurb.includes('command: "taujs"'))
 })
 
-test("the tinjs blurb states what is not there, so the model does not go looking", () => {
-    const blurb = describeTinjs(["tinjs"]).join("\n")
+test("the taujs blurb states what is not there, so the model does not go looking", () => {
+    const blurb = describeTaujs(["taujs"]).join("\n")
     for (const capability of ["write a file", "reach the network", "run a program", "read the environment", "import a module"]) {
         assert.ok(blurb.includes(capability), `blurb should rule out: ${capability}`)
     }
@@ -157,14 +157,14 @@ test("the tinjs blurb states what is not there, so the model does not go looking
     ]) {
         assert.ok(blurb.includes(api), `blurb should offer: ${api}`)
     }
-    // readStdin is gone: tin closes stdin, so a model told about it would get an
+    // readStdin is gone: tau closes stdin, so a model told about it would get an
     // empty string and no sign that anything had gone wrong.
     assert.ok(!blurb.includes("readStdin"))
 })
 
-test("the tinjs blurb does not describe limits tinjs no longer imposes", () => {
+test("the taujs blurb does not describe limits taujs no longer imposes", () => {
     // The memory and time caps are off by default; a model told about a 60s budget
     // would size its work to a bound that is not there.
-    const blurb = describeTinjs(["tinjs"]).join("\n")
+    const blurb = describeTaujs(["taujs"]).join("\n")
     assert.doesNotMatch(blurb, /\b60s\b|\b256\s?MB\b|\bLimits are\b/i)
 })

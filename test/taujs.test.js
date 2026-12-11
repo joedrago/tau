@@ -7,23 +7,23 @@ import { buildChildEnv, execCommand, resolveCommand } from "../src/run.js"
 import { fixture, link } from "./helpers.js"
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
-const binary = path.join(repoRoot, "tinjs", "build", process.platform === "win32" ? "tinjs.exe" : "tinjs")
+const binary = path.join(repoRoot, "taujs", "build", process.platform === "win32" ? "taujs.exe" : "taujs")
 
 /**
- * tinjs is built separately and is not required to be present, so these skip
- * rather than fail when it has not been. See tinjs/README.md to build it.
+ * taujs is built separately and is not required to be present, so these skip
+ * rather than fail when it has not been. See taujs/README.md to build it.
  */
-const needsTinjs = { skip: existsSync(binary) ? false : "tinjs is not built" }
+const needsTaujs = { skip: existsSync(binary) ? false : "taujs is not built" }
 
 /**
- * Run tinjs the way run would: through the allowlist, in tin's child environment.
- * The parent is empty rather than this process's, so what tinjs does is not coloured by
+ * Run taujs the way run would: through the allowlist, in tau's child environment.
+ * The parent is empty rather than this process's, so what taujs does is not coloured by
  * whatever happens to be exported in the shell running the tests.
  */
 async function run(args) {
     const fx = fixture()
-    link(fx, "tinjs", binary)
-    const command = resolveCommand("tinjs", fx.policy)
+    link(fx, "taujs", binary)
+    const command = resolveCommand("taujs", fx.policy)
     const outcome = await execCommand(command, args, {
         cwd: fx.workspace,
         env: buildChildEnv(fx.policy, {}),
@@ -32,19 +32,19 @@ async function run(args) {
     return { fx, outcome }
 }
 
-test("tinjs runs with nothing in its environment at all", needsTinjs, async () => {
+test("taujs runs with nothing in its environment at all", needsTaujs, async () => {
     const { outcome } = await run(["-e", "print(1 + 1)"])
     assert.equal(outcome.exitCode, 0)
     assert.equal(outcome.stdout.trim(), "2")
     assert.equal(outcome.stderr, "")
 })
 
-test("tinjs does the job it is there for", needsTinjs, async () => {
+test("taujs does the job it is there for", needsTaujs, async () => {
     const { fx } = await run([])
     const data = path.join(fx.workspace, "log.txt")
     writeFileSync(data, "INFO a\nERROR b\nERROR c\n")
 
-    const command = resolveCommand("tinjs", fx.policy)
+    const command = resolveCommand("taujs", fx.policy)
     const outcome = await execCommand(
         command,
         [
@@ -63,10 +63,10 @@ test("tinjs does the job it is there for", needsTinjs, async () => {
     assert.deepEqual(JSON.parse(outcome.stdout), { INFO: 1, ERROR: 2 })
 })
 
-test("tinjs cannot write, so the write roots are never the thing standing in its way", needsTinjs, async () => {
+test("taujs cannot write, so the write roots are never the thing standing in its way", needsTaujs, async () => {
     const { fx } = await run([])
     const target = path.join(fx.outside, "escaped.txt")
-    const command = resolveCommand("tinjs", fx.policy)
+    const command = resolveCommand("taujs", fx.policy)
 
     // Every shape a model might reach for. None of them exist to be called, so
     // each fails inside the interpreter rather than at a policy check.
@@ -88,21 +88,21 @@ test("tinjs cannot write, so the write roots are never the thing standing in its
     }
 })
 
-test("a tinjs script that throws is reported as a failure, not as empty output", needsTinjs, async () => {
+test("a taujs script that throws is reported as a failure, not as empty output", needsTaujs, async () => {
     const { outcome } = await run(["-e", 'throw new Error("boom")'])
     assert.equal(outcome.exitCode, 1)
     assert.match(outcome.stderr, /boom/)
 })
 
-test("an async tinjs script that rejects is reported too", needsTinjs, async () => {
+test("an async taujs script that rejects is reported too", needsTaujs, async () => {
     const { outcome } = await run(["-e", '(async () => { throw new Error("async boom") })()'])
     assert.equal(outcome.exitCode, 1)
     assert.match(outcome.stderr, /async boom/)
 })
 
-test("tinjs stops itself before tin's timeout has to", needsTinjs, async () => {
+test("taujs stops itself before tau's timeout has to", needsTaujs, async () => {
     const { outcome } = await run(["--timeout", "1", "-e", "for (;;) {}"])
     assert.equal(outcome.exitCode, 1)
-    assert.equal(outcome.timedOut, false, "tinjs should stop on its own, not be killed by tin")
+    assert.equal(outcome.timedOut, false, "taujs should stop on its own, not be killed by tau")
     assert.match(outcome.stderr, /timeout/)
 })

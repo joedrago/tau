@@ -39,11 +39,11 @@ export class TinDenied extends Error {}
  */
 export function resolveCommand(name, policy) {
     if (!policy.execEnabled) {
-        throw new TinDenied(`tin: command execution is disabled (${policy.binDir} is missing or writable). Nothing can be run.`)
+        throw new TinDenied(`tau: command execution is disabled (${policy.binDir} is missing or writable). Nothing can be run.`)
     }
     if (typeof name !== "string" || !COMMAND_NAME.test(name)) {
         throw new TinDenied(
-            `tin: "${name}" is not a valid command name. Give a bare name that is linked in ${policy.binDir}, not a path.`
+            `tau: "${name}" is not a valid command name. Give a bare name that is linked in ${policy.binDir}, not a path.`
         )
     }
 
@@ -51,22 +51,22 @@ export function resolveCommand(name, policy) {
     try {
         lstatSync(link)
     } catch {
-        throw new TinDenied(`tin: "${name}" is not an allowed command. Allowed: ${listCommands(policy).join(", ") || "(none)"}.`)
+        throw new TinDenied(`tau: "${name}" is not an allowed command. Allowed: ${listCommands(policy).join(", ") || "(none)"}.`)
     }
 
     let target
     try {
         target = realpathSync(link)
     } catch {
-        throw new TinDenied(`tin: "${name}" is a broken link in ${policy.binDir}.`)
+        throw new TinDenied(`tau: "${name}" is a broken link in ${policy.binDir}.`)
     }
 
     const stats = statSync(target)
     if (!stats.isFile()) {
-        throw new TinDenied(`tin: "${name}" does not resolve to a file.`)
+        throw new TinDenied(`tau: "${name}" does not resolve to a file.`)
     }
     if (!isRunnable(stats)) {
-        throw new TinDenied(`tin: "${name}" resolves to ${target}, which is not executable.`)
+        throw new TinDenied(`tau: "${name}" resolves to ${target}, which is not executable.`)
     }
 
     return { name, link, target }
@@ -99,14 +99,14 @@ export function listCommands(policy) {
 // this is not one, and a binary is never read past its first few KB.
 const DESCRIBE_LINES = 20
 const DESCRIBE_BYTES = 4096
-const DESCRIPTION = /^\s*(?:#|\/\/)\s*tin:\s*(.+?)\s*$/
+const DESCRIPTION = /^\s*(?:#|\/\/)\s*tau:\s*(.+?)\s*$/
 
 /**
  * The one-line description an allowlist entry gives itself, if it has one: a line
- * `# tin: <what this is for>` (or `// tin: ...` in a .mjs) in its first twenty lines.
+ * `# tau: <what this is for>` (or `// tau: ...` in a .mjs) in its first twenty lines.
  *
  * Under pi the model saw a bare list of names, and a script like lui-web-search was
- * used by guessing what its name meant. This is the whole of tin's answer to pi's
+ * used by guessing what its name meant. This is the whole of tau's answer to pi's
  * skills: the person who linked a command says what it is for, in the command
  * itself. It is safe to put in front of the model for the same reason the allowlist
  * is safe to trust — nothing the model does can write into binDir.
@@ -136,11 +136,11 @@ export function describeCommand(policy, name) {
 /**
  * Build the child environment.
  *
- * By default the child inherits tin's environment untouched, PATH included, because
+ * By default the child inherits tau's environment untouched, PATH included, because
  * withholding it never bought anything: binDir decides what may run at all, and an
  * entry there was linked on the understanding that it can do whatever that program
  * can do. A wrapper script is the ordinary case, and one that cannot call `realpath`
- * or see a variable from the shell that started tin is just a broken wrapper. Reads
+ * or see a variable from the shell that started tau is just a broken wrapper. Reads
  * are unrestricted anyway, so there is nothing here to hide from the model that it
  * could not go and read.
  *
@@ -153,12 +153,12 @@ export function describeCommand(policy, name) {
  * script in there would have to know about.
  *
  * The model cannot set any of this: `run` takes a command and an argument array and
- * no environment, so every variable comes from tin's own process or from exec.env.
+ * no environment, so every variable comes from tau's own process or from exec.env.
  *
  * exec.inheritEnv=false restores the from-scratch build, where only exec.passEnv is
  * carried over and PATH is binDir alone. It is the right setting if you link real
  * binaries rather than wrappers — the narrow PATH is what keeps `find -exec` and
- * `rg -z` from reaching a program you never allowlisted — or if tin's environment holds
+ * `rg -z` from reaching a program you never allowlisted — or if tau's environment holds
  * a credential, SSH_AUTH_SOCK above all, that you would rather no allowed command
  * could use. Either way exec.env is applied last and wins.
  */
@@ -186,7 +186,7 @@ export function resolveWorkingDirectory(requested, policy, cwd) {
     if (requested === undefined || requested === "") return cwd
     const resolved = canonicalize(requested, cwd)
     if (!policy.writeRoots.some((root) => isInside(root, resolved))) {
-        throw new TinDenied(`tin: cwd ${resolved} is outside the writable roots (${policy.writeRoots.join(", ") || "none"}).`)
+        throw new TinDenied(`tau: cwd ${resolved} is outside the writable roots (${policy.writeRoots.join(", ") || "none"}).`)
     }
     return resolved
 }
@@ -309,12 +309,12 @@ export function buildLaunch(command, args) {
     // A Node script is the other thing Windows cannot start, and for the same reason:
     // there is no shebang line, so the extension is all there is to go on. It is worth
     // handling because a wrapper with a policy in it wants a real language, and one
-    // written for node needs nothing found or installed — tin is already running on it,
+    // written for node needs nothing found or installed — tau is already running on it,
     // so process.execPath is the interpreter, known exactly rather than searched for.
     // Arguments go straight into argv with no shell and no cmd in the way. Node reads
     // none of its own options from this list either: everything after the script path
     // is the script's. NODE_OPTIONS is read, and by default inherited — but it is your
-    // NODE_OPTIONS, the one tin is already running under, and the model has no way to
+    // NODE_OPTIONS, the one tau is already running under, and the model has no way to
     // set it. exec.inheritEnv=false drops it along with everything else.
     if (WINDOWS_NODE_SCRIPT.test(command.link)) {
         return { file: process.execPath, args: [command.link, ...args], verbatim: false }
@@ -468,7 +468,7 @@ export function nextCaptureEntry(policy, label) {
         mkdirSync(policy.captureDir, { mode: 0o700 })
     } catch (error) {
         if (error.code !== "EEXIST") {
-            throw new TinDenied(`tin: cannot create the capture directory ${policy.captureDir}: ${error.message}`)
+            throw new TinDenied(`tau: cannot create the capture directory ${policy.captureDir}: ${error.message}`)
         }
     }
     captureSequence += 1
@@ -491,12 +491,12 @@ let captureSequence = 0
  * process group to kill: killing only the child leaves its own children running, and
  * they hold the output pipes open, so a timeout would not actually end the call. It
  * also drops the controlling terminal, so an allowed command cannot open /dev/tty to
- * reach the terminal tin is running in, or push keystrokes into the shell that started
+ * reach the terminal tau is running in, or push keystrokes into the shell that started
  * it.
  *
  * Windows has neither. Detaching there buys nothing — process.kill(-pid) is not a group
  * kill on Windows, it is a pid that cannot exist — and costs the console some commands
- * expect, plus an orphan that outlives tin. The tree is killed with taskkill instead.
+ * expect, plus an orphan that outlives tau. The tree is killed with taskkill instead.
  *
  * `options` is { cwd, env, policy, signal?, capturePath? }. capturePath is where to
  * write stdout as it arrives, and is absent for an uncaptured run. `onData(stream,
@@ -595,7 +595,7 @@ export function execCommand(command, args, options, onData) {
                 if (file?.failure !== undefined) {
                     reject(
                         new Error(
-                            `tin: capturing ${command.name} to ${file.path} failed after ${file.bytes} bytes: ${file.failure.message}`
+                            `tau: capturing ${command.name} to ${file.path} failed after ${file.bytes} bytes: ${file.failure.message}`
                         )
                     )
                     return
@@ -685,7 +685,7 @@ function describeCapture(capture, stdout) {
     const size = `${describeBytes(capture.bytes)}, ${capture.lines} line${capture.lines === 1 ? "" : "s"}`
     parts.push(
         capture.truncated
-            ? `stdout was captured to ${capture.path} (${size}), truncated at tin's capture ceiling — the command produced more than the file holds`
+            ? `stdout was captured to ${capture.path} (${size}), truncated at tau's capture ceiling — the command produced more than the file holds`
             : `stdout was captured to ${capture.path} (${size})`
     )
 
@@ -707,7 +707,7 @@ export function formatOutcome(command, args, outcome) {
     const invocation = [command, ...args].join(" ")
 
     if (outcome.timedOut) {
-        parts.push(`${invocation} was killed after ${outcome.durationMs}ms (tin timeout)`)
+        parts.push(`${invocation} was killed after ${outcome.durationMs}ms (tau timeout)`)
     } else if (outcome.signal !== null) {
         parts.push(`${invocation} was killed by ${outcome.signal} after ${outcome.durationMs}ms`)
     } else {
@@ -729,7 +729,7 @@ export function formatOutcome(command, args, outcome) {
         parts.push("(no output)")
     }
     if (outcome.truncated && !outcome.capture) {
-        parts.push("[output truncated by tin — re-run with narrower arguments to see the rest]")
+        parts.push("[output truncated by tau — re-run with narrower arguments to see the rest]")
     }
 
     return parts.join("\n\n")

@@ -116,8 +116,8 @@ export const read = {
         if (!stats.isFile()) throw new Error(`${args.path} is not a regular file.`)
 
         if (await looksBinary(file)) {
-            const tinjs = ctx.commands?.find((name) => /^tinjs(\.exe)?$/i.test(name))
-            const hint = tinjs ? ` To look inside it, use ${tinjs}'s readBytes(path, offset, length).` : ""
+            const taujs = ctx.commands?.find((name) => /^taujs(\.exe)?$/i.test(name))
+            const hint = taujs ? ` To look inside it, use ${taujs}'s readBytes(path, offset, length).` : ""
             return `${args.path} is a binary file (${formatSize(stats.size)}); read only shows text.${hint}`
         }
 

@@ -1,8 +1,8 @@
-# tin
+# tau
 
 **A small coding agent for local models, with the lid on.**
 
-tin talks to one OpenAI-compatible endpoint — llama-server, mlx_lm, anything behind
+tau talks to one OpenAI-compatible endpoint — llama-server, mlx_lm, anything behind
 [lui](https://github.com/joedrago/lui) — and gives the model a short, fixed list of tools,
 so you can point it at a directory and walk away.
 
@@ -10,8 +10,8 @@ so you can point it at a directory and walk away.
 | ------------------- | ----------------------------------------------------------------------------------------------------------- |
 | **Read**            | Anywhere. `read`, `ls`, `grep` and `find` work on the whole machine — it is all your own.                   |
 | **Write**           | Only inside the workspace. Symlinks are resolved first, so a link out of the tree is not a way out.         |
-| **Execute**         | Only what you have symlinked into `~/tinbin`, run directly with an argument array. There is no shell.       |
-| **Network**         | A plain GET or a shallow clone, into a file tin chooses. Any host you have not listed is asked about first. |
+| **Execute**         | Only what you have symlinked into `~/taubin`, run directly with an argument array. There is no shell.       |
+| **Network**         | A plain GET or a shallow clone, into a file tau chooses. Any host you have not listed is asked about first. |
 | **Everything else** | Not there. The nine tools below are the whole list; there are no extensions and no way to add one.          |
 
 There is no `bash`. In its place is `run`, which takes a command name and an array of
@@ -20,59 +20,60 @@ no globs, no `$(...)` — so redirection cannot be used to write where the write
 have said no.
 
 Output still has to reach the next command somehow, and [capture](#capturing-output) is how:
-tin writes the command's stdout to a file of its own choosing and hands back the path. The
+tau writes the command's stdout to a file of its own choosing and hands back the path. The
 model never names the destination, so this stays true — there is no `>` to point anywhere.
 
-tin started life as an extension for [pi](https://pi.dev), and most of its effort went into
-switching pi's features off. Now it is the harness itself: plain ES modules, no runtime
-dependencies, and nothing between the model and the policy.
+tau started life as tin, an extension for [pi](https://pi.dev), and most of its effort went
+into switching pi's features off. Now it is the harness itself, and twice as good as pi:
+plain ES modules, no runtime dependencies, and nothing between the model and the policy.
 
 ## The tools
 
-| Tool    | What it does                                                                              |
-| ------- | ----------------------------------------------------------------------------------------- |
-| `read`  | A text file, 2000 lines or 50 KB at a time, with `offset` and `limit` to page through it. |
-| `ls`    | A directory, sorted, directories marked with `/`.                                         |
-| `grep`  | File contents by regex, through ripgrep, respecting `.gitignore`.                         |
-| `find`  | Files by glob, through ripgrep, respecting `.gitignore`.                                  |
-| `write` | Create or overwrite a file — inside a write root.                                         |
-| `edit`  | Exact-text replacements in a file — inside a write root.                                  |
-| `run`   | One command from `~/tinbin`, with an argument array.                                      |
-| `fetch` | GET one URL into a file tin chooses.                                                      |
-| `clone` | A shallow, anonymous clone of a git repository into a directory tin chooses.              |
+| Tool     | What it does                                                                                       |
+| -------- | -------------------------------------------------------------------------------------------------- |
+| `read`   | A text file, 2000 lines or 50 KB at a time, with `offset` and `limit` to page through it.          |
+| `ls`     | A directory, sorted, directories marked with `/`.                                                  |
+| `grep`   | File contents by regex, through ripgrep, respecting `.gitignore`.                                  |
+| `find`   | Files by glob, through ripgrep, respecting `.gitignore`.                                           |
+| `write`  | Create or overwrite a file — inside a write root.                                                  |
+| `edit`   | Exact-text replacements in a file — inside a write root.                                           |
+| `run`    | One command from `~/taubin`, with an argument array.                                               |
+| `fetch`  | GET one URL into a file tau chooses.                                                               |
+| `clone`  | A shallow, anonymous clone of a git repository into a directory tau chooses.                       |
+| `search` | A Google search in your browser, sent back when you click a bookmarklet. Off until you turn it on. |
 
-`grep` and `find` need `rg` on your `PATH`; without it they are left out and tin says so
-when it starts. tin runs that `rg` itself, with an argument list it builds, so it is not the
+`grep` and `find` need `rg` on your `PATH`; without it they are left out and tau says so
+when it starts. tau runs that `rg` itself, with an argument list it builds, so it is not the
 same thing as the model running `rg` — see [`rg`](#rg--ripgrep-without-its-exec-flags) for
 the difference.
 
 ## Install
 
 ```sh
-git clone https://github.com/joedrago/tin.git
-cd tin
-ln -s "$(pwd)/bin/tin.js" ~/bin/tin     # or anywhere on your PATH; npm link works too
-tin --setup
+git clone https://github.com/joedrago/tau.git
+cd tau
+ln -s "$(pwd)/bin/tau.js" ~/bin/tau     # or anywhere on your PATH; npm link works too
+tau --setup
 ```
 
-There is nothing to `npm install` to run it: tin uses only what ships with Node (22 or
-later). `npm install` is for working on tin — prettier and eslint.
+There is nothing to `npm install` to run it: tau uses only what ships with Node (22 or
+later). `npm install` is for working on tau — prettier and eslint.
 
-`tin --setup` creates `~/tinbin`, links in the [read-only `git` and `rg`
+`tau --setup` creates `~/taubin`, links in the [read-only `git` and `rg`
 wrappers](#ready-made-wrappers) and the [genuinely inert commands](#allowing-commands) that
-are actually on your machine, and builds and links [`tinjs`](#tinjs). It never asks
+are actually on your machine, and builds and links [`taujs`](#taujs). It never asks
 anything, never overwrites something it did not create, and prints what it did:
 
 ```
-tin --setup
-  • ~/tinbin ready at /home/you/tinbin
+tau --setup
+  • ~/taubin ready at /home/you/taubin
   • linked git (read-only git)
   • linked rg (read-only rg)
   • linked jq
   • grep: not on PATH, skipped
   ...
-  • tinjs built
-  • linked tinjs
+  • taujs built
+  • linked taujs
 
 Done!
 ```
@@ -80,7 +81,7 @@ Done!
 Run it again after installing a tool you did not have yet, and it links only what is new.
 It does not touch any configuration.
 
-Then tell tin where the model is, in `~/.tin/config.json`:
+Then tell tau where the model is, in `~/.tau/config.json`:
 
 ```json
 {
@@ -98,12 +99,12 @@ can write this block for you.
 ## Using it
 
 ```sh
-tin                       # talk to the model; it may write in this directory
-tin ../shared ~/notes     # and in those two as well, for this session only
-tin -c                    # pick up this directory's most recent session
-tin -r                    # choose one of this directory's sessions to pick up
-tin -p "summarise TODO.md"  # one turn, no questions, the answer on stdout
-tin --model other --endpoint http://box:8080/v1 --context 32k   # override the config once
+tau                       # talk to the model; it may write in this directory
+tau ../shared ~/notes     # and in those two as well, for this session only
+tau -c                    # pick up this directory's most recent session
+tau -r                    # choose one of this directory's sessions to pick up
+tau -p "summarise TODO.md"  # one turn, no questions, the answer on stdout
+tau --model other --endpoint http://box:8080/v1 --context 32k   # override the config once
 ```
 
 At the prompt, type a message and press Enter. A pasted block is one message, newlines and
@@ -113,9 +114,14 @@ longer.
 While the model works:
 
 - **Esc** stops the turn. A command that is running is killed, with everything it started.
-- **Ctrl-C** does the same; a second one within a moment quits tin.
+- **Ctrl-C** does the same; a second one within a moment quits tau.
 - **Typing** is kept: what you type comes back at the prompt when the turn ends, and
   pressing Enter queues it to be sent as the next message.
+
+Answers are markdown, and tau draws them as they stream: headings and inline styles in
+colour, bullets for list items, and tables with their columns lined up (a table appears
+once its last row is in). Code blocks are printed as written. `tau -p` prints the raw
+markdown, for whatever is reading it.
 
 The model's reasoning is hidden behind a "thinking" spinner; `/think` shows it. Each turn
 ends with a footer saying how full the context is, how many tools ran, and how long it took:
@@ -126,43 +132,44 @@ ctx 41.2k/262.1k · 7 tool calls · 38.0s
 
 | Command    |                                                                                            |
 | ---------- | ------------------------------------------------------------------------------------------ |
-| `/tin`     | The policy in force: model, write roots, protected paths, commands, network, session file. |
+| `/tau`     | The policy in force: model, write roots, protected paths, commands, network, session file. |
 | `/new`     | Start a new session.                                                                       |
 | `/compact` | Summarise the conversation so far, to free up context.                                     |
 | `/think`   | Show or hide the model's reasoning.                                                        |
+| `/search`  | Web search: `/search enable`, `/search disable`, `/search setup`. See [Search](#search).   |
 | `/edit`    | Write the next message in `$EDITOR`.                                                       |
 | `/help`    | The list.                                                                                  |
 | `/exit`    | Leave (Ctrl-D does too).                                                                   |
 
 ### Sessions
 
-Every message is appended to `~/.tin/sessions/<this directory>/<time>.jsonl` as it
-happens, so closing the terminal loses nothing. `tin -c` picks up the most recent session
-for the directory you are in and `tin -r` lists them to choose from. History is a straight
+Every message is appended to `~/.tau/sessions/<this directory>/<time>.jsonl` as it
+happens, so closing the terminal loses nothing. `tau -c` picks up the most recent session
+for the directory you are in and `tau -r` lists them to choose from. History is a straight
 line: there is no branching, and no export.
 
-When the conversation nears the model's context length, tin has the model summarise
+When the conversation nears the model's context length, tau has the model summarise
 everything but the most recent stretch, and carries on from the summary. `/compact` does
 the same on demand.
 
 ### Instructions
 
-`~/.tin/AGENTS.md` is read into every session, and then the first `AGENTS.md` or
+`~/.tau/AGENTS.md` is read into every session, and then the first `AGENTS.md` or
 `CLAUDE.md` in each directory from `/` down to the working directory, nearest last. Note
 that the workspace is writable, so a file the model writes there today is in its prompt
 tomorrow; that is a reason to read a diff that touches `AGENTS.md`.
 
 ### With lui
 
-[lui](https://github.com/joedrago/lui) has a tin harness. Turn it on, and lui writes the
-`model` block of `~/.tin/config.json` — name, endpoint, context length and output cap —
+[lui](https://github.com/joedrago/lui) has a tau harness. Turn it on, and lui writes the
+`model` block of `~/.tau/config.json` — name, endpoint, context length and output cap —
 whenever a model is Ready, leaving everything else in the file alone:
 
 ```sh
-lui set harness.tin.enabled true
+lui set harness.tau.enabled true
 ```
 
-Restart tin after lui switches models; it reads its config when it starts.
+Restart tau after lui switches models; it reads its config when it starts.
 
 ## Extra write roots for one session
 
@@ -171,31 +178,31 @@ genuinely spans two of them. Name the others on the command line and they are wr
 that session and no longer:
 
 ```sh
-tin ../shared ~/notes
+tau ../shared ~/notes
 ```
 
 A directory that does not exist is an error from the shell you are still looking at, not
-a warning inside a session you have already started. tin prints the roots it ended up with
+a warning inside a session you have already started. tau prints the roots it ended up with
 as the session opens, with the temporary ones marked, because a root you granted on a
 command line an hour ago is exactly the kind of thing worth being reminded of:
 
 ```
-tin: writable directories
+tau: writable directories
   /home/you/work/thing
   /home/you/notes  (this session only)
 ```
 
-`/tin` shows them too.
+`/tau` shows them too.
 
 ## Allowing commands
 
 Link in exactly what you are willing to let the model run:
 
 ```sh
-mkdir -p ~/tinbin
-ln -s /path/to/tin/wrappers/rg  ~/tinbin/rg    # not the real rg; see below
-ln -s /path/to/tin/wrappers/git ~/tinbin/git   # nor the real git
-ln -s "$(command -v jq)"      ~/tinbin/jq
+mkdir -p ~/taubin
+ln -s /path/to/tau/wrappers/rg  ~/taubin/rg    # not the real rg; see below
+ln -s /path/to/tau/wrappers/git ~/taubin/git   # nor the real git
+ln -s "$(command -v jq)"      ~/taubin/jq
 ```
 
 The model can then call them:
@@ -205,7 +212,7 @@ run { command: "rg", args: ["-n", "TODO", "src"] }
 run { command: "git", args: ["status", "--short"] }
 ```
 
-If `~/tinbin` is empty, nothing can be executed at all, which is a perfectly reasonable way
+If `~/taubin` is empty, nothing can be executed at all, which is a perfectly reasonable way
 to run. Adding and removing links takes effect immediately — no restart.
 
 **Choose these carefully.** The allowlist is the whole security model for execution. Linking
@@ -218,7 +225,7 @@ arbitrary path with its `w` command and edits in place with `-i`; `awk` has `sys
 `print > "file"`; `sort` has `-o`; `fd` has `-x`; even `rg`, which has no way to write a
 file at all, will run a program of your choosing through `--pre`. Read the manual page
 adversarially before you link something, and prefer a narrow tool, or a small wrapper in
-`~/tinbin` that pins what you actually want — [`wrappers/`](wrappers) has a read-only `git`
+`~/taubin` that pins what you actually want — [`wrappers/`](wrappers) has a read-only `git`
 and a `rg` with its two exec flags closed, either of which you can link instead of the real
 thing.
 
@@ -229,34 +236,34 @@ prints the environment it was given, which by default is yours. If that environm
 secret, `jq` is enough to read it — see [`exec.inheritEnv`](#execinheritenv-false).
 
 If what you wanted from `python` or `node` was a scratch script to chew on some data,
-[`tinjs`](#tinjs) is that without the general code execution.
+[`taujs`](#taujs) is that without the general code execution.
 
 ### Saying what a command is for
 
-The model sees the names in `~/tinbin`. A name is often enough — `jq`, `wc` — and often
+The model sees the names in `~/taubin`. A name is often enough — `jq`, `wc` — and often
 not: `lui-web-search` was used for months by a model guessing what its name meant. A
 script can say what it is for in a comment near the top:
 
 ```sh
 #!/bin/sh
-# tin: search the web through lui; one argument, the query; prints JSON results
+# tau: search the web through lui; one argument, the query; prints JSON results
 ```
 
-tin reads the first twenty lines of each entry for a `# tin:` line (or `// tin:` in a
+tau reads the first twenty lines of each entry for a `# tau:` line (or `// tau:` in a
 `.mjs`) and lists the command with it, so the prompt reads
 `lui-web-search — search the web through lui; ...`. Binaries are not read. It is safe to
 put in front of the model for the same reason the allowlist is safe to trust: nothing the
-model does can write into `~/tinbin`. This is all tin has in place of skills.
+model does can write into `~/taubin`. This is all tau has in place of skills.
 
 ## Writing a wrapper
 
 Linking a binary gives away everything that binary can do. Often what you actually want
-to hand over is one capability, which means a small script in `~/tinbin` that pins the
+to hand over is one capability, which means a small script in `~/taubin` that pins the
 dangerous parts and passes the rest through. A few things are worth knowing before you
 write one:
 
 - **`PATH` is yours, unchanged.** `grep`, `sed`, `cut` and `realpath` are all reachable,
-  so a wrapper is written the way you would write any other script. `~/tinbin` is _not_
+  so a wrapper is written the way you would write any other script. `~/taubin` is _not_
   added to it: that directory is the table `run` resolves a command name against, and
   what a script finds once it is running is a different question with a different answer.
   Under `exec.inheritEnv: false` the old rule applies instead — nothing but `binDir` is on
@@ -274,22 +281,22 @@ write one:
 - **Push the real guarantee downwards.** If the underlying system can enforce what you
   want — a read-only account, a restricted token — let it. The wrapper's job is then
   only to protect the credential, which is a much smaller thing to get right.
-- **Say what it is for**, in a [`# tin:` line](#saying-what-a-command-is-for).
+- **Say what it is for**, in a [`# tau:` line](#saying-what-a-command-is-for).
 
 ## Ready-made wrappers
 
 `wrappers/` holds wrappers general enough to be worth sharing. Nothing in it is active
-until you link one in — tin never looks at that directory itself, only at `binDir`:
+until you link one in — tau never looks at that directory itself, only at `binDir`:
 
 ```sh
-ln -s /path/to/tin/wrappers/git ~/tinbin/git
+ln -s /path/to/tau/wrappers/git ~/taubin/git
 ```
 
 They are POSIX shell scripts with no dependencies beyond the tool they wrap, written to
 the rules above: each calls the real binary by absolute path, chosen from a short list of
 the usual locations at the top of the script. Edit that list if yours lives somewhere
 else. Naming it outright rather than looking it up keeps the wrapper independent of the
-`PATH` it inherits — including your own, if you have put `~/tinbin` on it to use these
+`PATH` it inherits — including your own, if you have put `~/taubin` on it to use these
 by hand, where a bare `git` would find the wrapper again and recurse. Read the one you
 link before you link it — you are the one who ends up trusting it.
 
@@ -357,21 +364,21 @@ so what it can reach is `gzip`, `xz`, `zstd` and their handful of siblings, and 
 program the model named. Under `exec.inheritEnv: false` it narrows further, to whichever
 of those you have linked yourself.
 
-The `grep` and `find` tools are a different case: there tin runs the real `rg` itself,
+The `grep` and `find` tools are a different case: there tau runs the real `rg` itself,
 and the model supplies only a pattern and a glob, which land after `--` or in the value of
-a flag tin chose. tin passes `--no-config`, unsets `RIPGREP_CONFIG_PATH`, and never passes
+a flag tau chose. tau passes `--no-config`, unsets `RIPGREP_CONFIG_PATH`, and never passes
 `--pre`, so they get what the wrapper gets without needing it.
 
 `test/wrapper-rg.test.js` covers the Node one.
 
-## tinjs
+## taujs
 
 Models reach for a throwaway script constantly — parse this log, group those records,
-pull the versions out of that lockfile — and under tin there is nothing to reach for.
+pull the versions out of that lockfile — and under tau there is nothing to reach for.
 A real interpreter would hand back general code execution, which is the one thing the
 allowlist exists to prevent.
 
-[`tinjs/`](tinjs) is the way out of that trade: a JavaScript interpreter built so that
+[`taujs/`](taujs) is the way out of that trade: a JavaScript interpreter built so that
 it cannot write. Standard ES2023 is all there — regular expressions with named groups
 and lookbehind, `JSON`, `Map`, `Set`, typed arrays, `Date`, `BigInt`, classes,
 `async`/`await` — plus `read`, `readBytes` (whole file or a byte slice by offset and
@@ -382,11 +389,11 @@ and `deflate` with their inverses, `unxz`, `md5`/`sha1`/`sha256`, `crc32`/`adler
 a socket, starts a process, reads the environment or loads a module, because the engine's
 host bindings are not compiled into the binary at all.
 
-`tin --setup` builds and links it when cmake is around; doing it by hand is
-[its own README](tinjs/README.md#building). Once it is there:
+`tau --setup` builds and links it when cmake is around; doing it by hand is
+[its own README](taujs/README.md#building). Once it is there:
 
 ```
-run { command: "tinjs", args: ["-e", "print(JSON.parse(read('package.json')).version)"] }
+run { command: "taujs", args: ["-e", "print(JSON.parse(read('package.json')).version)"] }
 ```
 
 `read` wants the whole file in memory, which stops being reasonable around the size of
@@ -394,18 +401,18 @@ the log you actually wanted to search. `lines` is the same read one line at a ti
 holds only the line it is on:
 
 ```
-run { command: "tinjs", args: ["-e",
+run { command: "taujs", args: ["-e",
   "let n=0; for (const l of lines(args[0])) if (l.includes(' ERROR ')) n++; print(n)",
   "access.log"] }
 ```
 
 Results come back on stdout and nowhere else, so a script prints what it worked out and
-tin's own write tool puts it on disk under the usual check. That is what makes tinjs
+tau's own write tool puts it on disk under the usual check. That is what makes taujs
 safe to link when `node` is not: it is not trusted to respect the write roots, it is
 incapable of writing, whatever ends up in the script.
 
-tin recognises the name and tells the model what it is, so linking it is the whole
-setup. [`tinjs/README.md`](tinjs/README.md) has the rest — the limits, what the build
+tau recognises the name and tells the model what it is, so linking it is the whole
+setup. [`taujs/README.md`](taujs/README.md) has the rest — the limits, what the build
 leaves out and why, and how the vendored engine is updated.
 
 ## Capturing output
@@ -426,18 +433,18 @@ run { command: "rg", args: ["--json", "TODO", "src"], capture: true }
 ```
 rg --json TODO src exited with code 0
 
-stdout was captured to /tmp/tin-4f9a.../1-rg.out (47.2 MB, 310204 lines)
+stdout was captured to /tmp/tau-4f9a.../1-rg.out (47.2 MB, 310204 lines)
 
 first 30 lines:
 ...
 ```
 
 The path is what the model does something with — usually hands it straight to the next
-command, which is where `tinjs`'s `lines` comes in, since the whole file never has to fit
+command, which is where `taujs`'s `lines` comes in, since the whole file never has to fit
 anywhere:
 
 ```
-run { command: "tinjs", args: ["summarise.js", "/tmp/tin-4f9a.../1-rg.out"] }
+run { command: "taujs", args: ["summarise.js", "/tmp/tau-4f9a.../1-rg.out"] }
 ```
 
 What comes back from a captured run is the shape of the file and its first thirty lines,
@@ -446,17 +453,17 @@ that the output is JSON and not an error page — without paying for the rest of
 
 Some details that matter:
 
-- **tin chooses the path, not the model.** That is what keeps this from being redirection
+- **tau chooses the path, not the model.** That is what keeps this from being redirection
   by another name: nothing in the call names a destination, so it cannot be pointed at
   `~/.ssh/authorized_keys`. The directory is created under the OS temp directory on the
   first capture of a session, with a fresh random name, and it is never writable — it is
-  on the same list as tin's own directory and the allowlist directory.
+  on the same list as tau's own directory and the allowlist directory.
 - **stderr is not in the file.** It comes back in the result as it always has. A capture
   file is data for another program to read, and a warning interleaved into it corrupts
   that quietly; a warning in the result is in front of you instead.
-- **tin never deletes a capture file.** A path handed out an hour ago should still work
+- **tau never deletes a capture file.** A path handed out an hour ago should still work
   an hour later, so cleanup is the operating system's job, the way it is for everything
-  else in the temp directory. `/tin` prints the directory when you want to look, or to
+  else in the temp directory. `/tau` prints the directory when you want to look, or to
   clear it out yourself.
 - **`exec.maxCaptureBytes` is the only bound**, and it is set at 4 GB — high enough that
   it is a backstop against a runaway rather than a limit you work around. In practice
@@ -485,7 +492,7 @@ that:
 
 - **A fetch is a GET, carrying a Chrome user agent and nothing else.** No cookies,
   no `Authorization`, no `Referer`, no proxy. A URL with `user:password@` in it is
-  refused. Redirects are followed by tin, up to five, so each one is checked like
+  refused. Redirects are followed by tau, up to five, so each one is checked like
   the original.
 - **A clone is anonymous, shallow, and http(s) only.** It runs the real `git` off
   your `PATH` — not the read-only wrapper — with none of your git configuration:
@@ -501,7 +508,7 @@ Every request is to a _host_ — the name or IP address in the URL, plus `:port`
 when it is not the scheme's default. The ones on `net.allowHosts` go through without
 asking; by default that is GitHub (including the hosts its downloads redirect to)
 and the main package registries. The ones on `net.denyHosts` are refused without
-asking. For anything else, tin asks:
+asking. For anything else, tau asks:
 
 ```
 ? fetch wants to reach a host that is not on your allowed list: docs.example.com
@@ -539,21 +546,58 @@ did not answer rather than that you refused: that you have probably stepped away
 that it should carry on with what does not depend on the request, and that it
 should say at the end what is waiting for you. A session you walked away from
 stalls for a minute per unlisted host, and then gets on without them. Under
-`tin -p` there is nobody to ask, and unlisted hosts are simply not reached.
+`tau -p` there is nobody to ask, and unlisted hosts are simply not reached.
+
+## Search
+
+`search` lets the model look things up on the web through your own browser, with you
+deciding each time what it gets to see. It is off until you turn it on:
+
+```
+/search enable
+```
+
+That sets `search.enabled` in `~/.tau/config.json` (asking again changes nothing) and
+opens a page, `~/.tau/search-setup.html`, with a **tau-grab** button to drag onto your
+bookmarks bar. That is the whole setup. `/search setup` brings the page back,
+`/search disable` turns search off again, and `/search` says which it is.
+
+When the model searches:
+
+1. tau opens a Google search for the query in a new tab.
+2. You look at the results, and if you are happy to hand them over, click tau-grab.
+3. The bookmarklet sends the titles, links and snippets on the page to tau on a local
+   port, and the tab closes.
+4. The model gets them as text. To read one of the pages it uses `fetch`, which goes
+   through the [host rules](#hosts-and-asking) like any other fetch.
+
+Ignore the tab, or press Esc in tau, and the model gets nothing. If nobody clicks within
+two minutes the search fails, and the model is told to say so rather than try again.
+The first click may make your browser ask whether google.com can connect to apps on
+this device: that is tau-grab reaching tau, so allow it.
+
+**Several tau sessions at once.** The bookmarklet has the port baked in, so only one process can
+be listening on it. There is no daemon for this. A tau with a search waiting holds the
+port, and lets it go when nothing is left waiting. A tau that finds the port taken hands
+its search to the one holding it, which opens the tab and routes the results back by the
+search id in the Google URL. If the holder exits mid-search, the other tau takes the port
+and opens the search again.
+
+Search is not available under `tau -p`: there would be nobody at the browser.
 
 ## Windows
 
-The allowlist directory is `%USERPROFILE%\tinbin`, and everything above still holds, but
+The allowlist directory is `%USERPROFILE%\taubin`, and everything above still holds, but
 what you can put in it is narrower:
 
-- **Link the file, extension and all.** `mklink %USERPROFILE%\tinbin\rg.exe C:\path\to\rg.exe`
+- **Link the file, extension and all.** `mklink %USERPROFILE%\taubin\rg.exe C:\path\to\rg.exe`
   wants Developer Mode on or an elevated prompt; copying the file in works just as well
   if neither is convenient. The name in the directory is the name the model calls, so
   this one is `rg.exe`, not `rg`.
 - **An entry with no extension will not run.** Windows starts an image, not a shebang
   line, so a POSIX script named `git` is not something it can launch. Wrappers meant for
   Windows carry an extension, and the model calls them by it.
-- **`.mjs`, `.cjs` and `.js` entries run under Node**, started with the same node tin is
+- **`.mjs`, `.cjs` and `.js` entries run under Node**, started with the same node tau is
   running on, so there is nothing to find or install. Arguments go straight into `argv`
   with no shell and no cmd in between, and node reads none of its own options out of
   them. This is the good way to write a wrapper with a policy in it: `wrappers/git.mjs`
@@ -570,7 +614,7 @@ what you can put in it is narrower:
 So the read-only git looks like this, and the model calls it as `git.mjs`:
 
 ```bat
-mklink %USERPROFILE%\tinbin\git.mjs C:\work\tin\wrappers\git.mjs
+mklink %USERPROFILE%\taubin\git.mjs C:\work\tau\wrappers\git.mjs
 ```
 
 A link points at the file it was made from, so linking a wrapper straight out of this
@@ -578,13 +622,13 @@ repo means editing the repo edits the allowlisted command. That is usually what 
 
 It is also safe, and for the ordinary reason rather than a special one. A session's write
 roots are the directory you pointed it at; this repository is not one of them and neither
-is the allowlist directory, so there is nothing a model under tin can do to reach either
+is the allowlist directory, so there is nothing a model under tau can do to reach either
 end of the link. It cannot edit the wrapper, and it cannot replace the entry pointing
 at it.
 
 ## Configuration
 
-`~/.tin/config.json`. Only the `model` block is required. Every other field has a strict
+`~/.tau/config.json`. Only the `model` block is required. Every other field has a strict
 default, and a malformed file falls back to those defaults rather than to something more
 permissive.
 
@@ -599,7 +643,7 @@ permissive.
         "apiKeyEnv": "",
         "extraBody": {}
     },
-    "binDir": "~/tinbin",
+    "binDir": "~/taubin",
     "writeRoots": ["."],
     "denySegments": [".git", ".pi", ".agents"],
     "exec": {
@@ -618,6 +662,10 @@ permissive.
         "askTimeoutMs": 60000,
         "timeoutMs": 120000,
         "maxFetchBytes": 104857600
+    },
+    "search": {
+        "enabled": false,
+        "port": 27183
     }
 }
 ```
@@ -631,10 +679,10 @@ permissive.
   environment variable holding one. Local servers usually want neither.
 - **`model.extraBody`** — merged into every request as written, for whatever a
   particular server wants: `{ "chat_template_kwargs": { "enable_thinking": false } }`,
-  a temperature, a seed. tin has no per-server settings of its own; this is where they
+  a temperature, a seed. tau has no per-server settings of its own; this is where they
   go.
 - **`binDir`** — where allowed commands are linked from. It must live outside every write
-  root; if it does not, tin disables execution entirely and says so, because an allowlist
+  root; if it does not, tau disables execution entirely and says so, because an allowlist
   the model can add to is not an allowlist.
 - **`writeRoots`** — directories the model may write into. Defaults to the session's working
   directory. Setting this _replaces_ the default rather than adding to it.
@@ -645,7 +693,7 @@ permissive.
   different kind of limit from `maxOutputBytes` and `maxOutputLines` above it: those keep
   a command's output from swamping the conversation, this one only keeps a runaway from
   filling the disk, so it is set where a mistake is still caught and a real log is not.
-- **`exec.inheritEnv`** — whether an allowed command inherits tin's environment. True by
+- **`exec.inheritEnv`** — whether an allowed command inherits tau's environment. True by
   default, which is the one default here that is not the strict one; see [what the child
   process gets](#what-the-child-process-gets) for why, and for when to turn it off.
 - **`exec.passEnv`** — the variables carried over when `inheritEnv` is false. Ignored
@@ -661,17 +709,22 @@ permissive.
 - **`net.askTimeoutMs`** — how long a question waits before it counts as nobody there.
 - **`net.timeoutMs`** and **`net.maxFetchBytes`** — bounds on one fetch or clone,
   not counting time spent waiting on a question.
+- **`search.enabled`** — the [`search`](#search) tool. `/search enable` and
+  `/search disable` set it for you.
+- **`search.port`** — the local port tau-grab sends results to. It is baked into the
+  bookmarklet, so after changing it run `/search setup` and drag the new button over
+  the old one.
 
 The config is read from your home directory and never from the project, because the model
 can write in the project — a project-local policy file would be a policy the model edits.
-For the same reason **all of `~/.tin/`** and `binDir` are never writable, whatever the
-write roots say: `~/.tin` holds the config, which is how the policy gets rewritten rather
+For the same reason **all of `~/.tau/`** and `binDir` are never writable, whatever the
+write roots say: `~/.tau` holds the config, which is how the policy gets rewritten rather
 than worked within, and the session transcripts, which a model that could edit them could
 use to rewrite what it had been told. The capture directory is on that list too — its
 contents are how one command's output reaches the next, so a session that could rewrite
 one could launder a result past you.
 
-tin's own source is not on that list, and does not need to be. The write roots already
+tau's own source is not on that list, and does not need to be. The write roots already
 answer the question: work anywhere else and this repository is not a root, so it is safe
 by not being one; work inside it and editing it is the whole reason you are there.
 
@@ -680,14 +733,14 @@ by not being one; work inside it and editing it is the whole reason you are ther
 `run` hands the child your environment as it is. `PATH` included, `TERM` included,
 everything; `exec.env` is applied last and wins over any of it.
 
-The reasoning: `~/tinbin` is the whole execution decision, and anything linked there was
+The reasoning: `~/taubin` is the whole execution decision, and anything linked there was
 linked on the understanding that it can do what that program can do — a wrapper in it is
 already allowed to run whatever it likes. Starving it of `PATH` does not take that back; it
 only makes ordinary wrappers fail in confusing ways. Reads are unrestricted too, so an
 environment variable is not somewhere the model could not have looked anyway. And the model
 cannot _set_ any of this: `run` takes a command and an argument array and no environment.
 
-**`~/tinbin` is not on that `PATH`, on purpose.** It is the table `run` resolves a
+**`~/taubin` is not on that `PATH`, on purpose.** It is the table `run` resolves a
 command name against — the tool joins the directory with the name it was given and never
 consults `PATH` at all — and that is the entirety of its job. What a script finds once it is
 running is a separate question, and the answer is your `PATH`, because what your scripts do
@@ -700,7 +753,7 @@ socket path that tells you nothing — it is the ability to have your `ssh-agent
 challenge, which is the whole of authenticating as you. The key on disk is encrypted and
 useless to a reader; the agent holds the decrypted one. So this is the case that does not
 follow from "reads are unrestricted anyway," and it reaches any allowed command that can
-open a unix socket. It costs nothing while nothing in `~/tinbin` speaks ssh — the read-only
+open a unix socket. It costs nothing while nothing in `~/taubin` speaks ssh — the read-only
 `git` wrapper does not, having no networked subcommand and unsetting `GIT_SSH*` besides —
 but linking the real `ssh` or the real `git` hands over your agent. `exec.env` can pin it
 out without giving up inheritance:
@@ -711,7 +764,7 @@ out without giving up inheritance:
 
 ### `exec.inheritEnv: false`
 
-Setting it builds the environment from scratch instead: `PATH` is `~/tinbin` alone,
+Setting it builds the environment from scratch instead: `PATH` is `~/taubin` alone,
 `TERM=dumb`, and only the variables named in `passEnv` are carried over — by default
 `HOME`, `USER`, `LOGNAME`, `LANG`, `LC_ALL`, `TZ` and `TMPDIR`. On Windows the default list
 also carries `SystemRoot`, `windir`, `SystemDrive`, `ComSpec`, `PATHEXT`, `USERPROFILE`,
@@ -722,7 +775,7 @@ ignored entirely while `inheritEnv` is true.
 
 Worth it in two cases. If you link real binaries rather than wrappers, the narrow `PATH` is a
 real second line: `find -exec sh -c` and `fd -x` have to find `sh` before they can run it, and
-under this setting there is nowhere to find it. And if tin's environment holds a credential you
+under this setting there is nowhere to find it. And if tau's environment holds a credential you
 would rather no allowed command could use, this is the setting that keeps it out — bearing in
 mind that `jq -n env` prints the environment, and `jq` is on the inert list above.
 
@@ -742,53 +795,53 @@ that asked to [capture](#capturing-output) writes its stdout to a file as well, 
 back the path and the first lines rather than the whole thing; that file is bounded only
 by `exec.maxCaptureBytes`.
 
-## What tin is not
+## What tau is not
 
-tin is a policy inside one process. It is not an OS sandbox. Specifically:
+tau is a policy inside one process. It is not an OS sandbox. Specifically:
 
 - **The commands you allow are trusted completely.** Once `git` runs, it runs as you, with
-  your files. tin decides _what_ may start, not what it does afterwards.
+  your files. tau decides _what_ may start, not what it does afterwards.
 - **Reads are unrestricted by design, and the network is not closed.** A model that can
   read `~/.ssh` and then reach a host can move data out — through `fetch` to a host
-  you allowed, or through anything in `~/tinbin` that talks to the network. tin asks
+  you allowed, or through anything in `~/taubin` that talks to the network. tau asks
   before any host you have not listed and flags the obvious shapes of data in a URL,
   which catches the careless attempt, not a patient one. If that matters for your threat
   model, set `net.enabled` to false and do not link a network tool.
-- **An allowed host is trusted with its name.** tin decides by the host in the URL and
+- **An allowed host is trusted with its name.** tau decides by the host in the URL and
   lets the system resolve it, so a name you allowed that resolves to `127.0.0.1` reaches
   `127.0.0.1`. The built-in list is hosts where that is not a realistic concern.
 - **There is a narrow write race.** `write` and `edit` check the path, create its
   directory, check again, and open the file without following a symlink at its last
   step. What is left is a directory swapped for a link between the second check and the
   open, which needs an allowed command that can make symlinks, running at the same time.
-- **`tinjs` rests on the engine being sound.** It has no function that writes, so there is
+- **`taujs` rests on the engine being sound.** It has no function that writes, so there is
   no policy to get wrong — but it is an interpreter running attacker-chosen source, and a
   memory-safety bug in quickjs would be a way out that no amount of curation upstream of it
   would catch. That is a much higher bar than a forgotten `os.execute`, which is why the
   batteries are the engine's rather than something linked in beside it, but it is not zero.
 
 For genuinely untrusted work, run the whole thing in a container or VM — lui's
-`lui sandbox tin` does this with nono. tin is for the much more common case: a local model,
+`lui sandbox tau` does this with nono. tau is for the much more common case: a local model,
 your own machine, and a strong preference that it not touch anything outside the directory
 you pointed it at.
 
 ## Development
 
 ```sh
-npm install       # prettier and eslint; tin itself needs nothing
+npm install       # prettier and eslint; tau itself needs nothing
 npm test          # policy, tools, the agent loop against a fake model, real subprocesses
 npm run format
 npm run lint
 ```
 
-tinjs is a separate C project with no dependencies of its own; it builds and tests on
-its own terms, described in [`tinjs/README.md`](tinjs/README.md#building).
+taujs is a separate C project with no dependencies of its own; it builds and tests on
+its own terms, described in [`taujs/README.md`](taujs/README.md#building).
 
 The layout:
 
 |                                                     |                                                                              |
 | --------------------------------------------------- | ---------------------------------------------------------------------------- |
-| `bin/tin.js`                                        | Flags, then `src/main.js`.                                                   |
+| `bin/tau.js`                                        | Flags, then `src/main.js`.                                                   |
 | `src/main.js`                                       | Wires the pieces together for a session.                                     |
 | `src/config.js`, `src/paths.js`, `src/policy.js`    | The config, path containment, the write gate.                                |
 | `src/run.js`, `src/net.js`                          | Running allowed commands; fetch, clone and the host gate.                    |

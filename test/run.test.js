@@ -93,11 +93,11 @@ test("the child inherits the environment untouched, PATH included", () => {
 })
 
 test("exec.env is applied last and overrides an inherited variable", () => {
-    const fx = fixture({ exec: { env: { TERM: "dumb", TIN_MARKER: "set" } } })
+    const fx = fixture({ exec: { env: { TERM: "dumb", TAU_MARKER: "set" } } })
     const env = buildChildEnv(fx.policy, { TERM: "xterm-256color" })
 
     assert.equal(env.TERM, "dumb")
-    assert.equal(env.TIN_MARKER, "set")
+    assert.equal(env.TAU_MARKER, "set")
 })
 
 test("inheritEnv false builds from scratch and carries no secrets", () => {
@@ -160,7 +160,7 @@ test("a .bat is launched through cmd, a .mjs through node, anything else directl
     assert.deepEqual(direct.args, ["a b"])
     assert.equal(direct.verbatim, false)
 
-    // The interpreter is the node tin is itself running on, not one looked up on PATH.
+    // The interpreter is the node tau is itself running on, not one looked up on PATH.
     const script = path.join(fx.binDir, "tool.mjs")
     const viaNode = buildLaunch({ name: "tool.mjs", link: script, target: script }, ["a b", "&"])
     assert.equal(viaNode.file, process.execPath)
@@ -181,7 +181,7 @@ test("a .bat entry runs, and cmd's metacharacters reach it as literals", windows
     // The batch forwards to node, which reports its argv exactly as it received it.
     // Echoing from cmd itself could not tell a mangled argument from a mangled echo.
     dataFile(fx, "argv.mjs", "console.log(JSON.stringify(process.argv.slice(2)));\n")
-    script(fx, "argv.bat", '@echo off\r\n"%TIN_TEST_NODE%" "%TIN_TEST_DUMP%" %*\r\n')
+    script(fx, "argv.bat", '@echo off\r\n"%TAU_TEST_NODE%" "%TAU_TEST_DUMP%" %*\r\n')
 
     const args = [
         "a b",
@@ -206,8 +206,8 @@ test("a .bat entry runs, and cmd's metacharacters reach it as literals", windows
         env: {
             ...buildChildEnv(fx.policy),
             SystemRoot: process.env.SystemRoot ?? "",
-            TIN_TEST_NODE: process.execPath,
-            TIN_TEST_DUMP: path.join(fx.binDir, "argv.mjs")
+            TAU_TEST_NODE: process.execPath,
+            TAU_TEST_DUMP: path.join(fx.binDir, "argv.mjs")
         },
         policy: fx.policy
     })
@@ -310,7 +310,7 @@ test("output past the byte limit is truncated and flagged", async () => {
 
     assert.ok(outcome.truncated)
     assert.ok(Buffer.byteLength(outcome.stdout) <= 200)
-    assert.match(formatOutcome("flood", [], outcome), /output truncated by tin/)
+    assert.match(formatOutcome("flood", [], outcome), /output truncated by tau/)
 })
 
 test("a command that outlives its timeout is killed", async () => {
@@ -332,7 +332,7 @@ test("a command that outlives its timeout is killed", async () => {
 
     assert.equal(outcome.timedOut, true)
     assert.notEqual(outcome.signal, null)
-    assert.match(formatOutcome("sleeper", [], outcome), /tin timeout/)
+    assert.match(formatOutcome("sleeper", [], outcome), /tau timeout/)
     // The grandchild `sleep` is killed with the group, so the call does not wait it out.
     assert.ok(outcome.durationMs < 5_000, `took ${outcome.durationMs}ms`)
 })
@@ -451,7 +451,7 @@ test("a capture file stops at maxCaptureBytes and says so", async () => {
     assert.equal(outcome.capture?.truncated, true)
     assert.equal(outcome.capture?.bytes, 64)
     assert.equal(statSync(target).size, 64)
-    assert.match(formatOutcome("many", [], outcome), /truncated at tin's capture ceiling/)
+    assert.match(formatOutcome("many", [], outcome), /truncated at tau's capture ceiling/)
 })
 
 test("stderr stays out of the capture file and comes back in the result", async () => {

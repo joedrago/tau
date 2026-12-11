@@ -59,7 +59,7 @@ test("read says what a binary, empty or missing file is, and points directories 
     const fx = fixture()
     writeFileSync(path.join(fx.workspace, "bin.dat"), Buffer.from([1, 2, 0, 3]))
     writeFileSync(path.join(fx.workspace, "empty.txt"), "")
-    assert.match(await call(read, fx, { path: "bin.dat" }, { commands: ["tinjs"] }), /binary file.*tinjs's readBytes/)
+    assert.match(await call(read, fx, { path: "bin.dat" }, { commands: ["taujs"] }), /binary file.*taujs's readBytes/)
     assert.equal(await call(read, fx, { path: "empty.txt" }), "(empty file)")
     await assert.rejects(call(read, fx, { path: "nope.txt" }), /does not exist/)
     await assert.rejects(call(read, fx, { path: "." }), /is a directory\. Use ls/)
@@ -89,13 +89,13 @@ test("write creates files and their directories inside the workspace", async () 
     assert.equal(readFileSync(path.join(fx.workspace, "deep/new/file.txt"), "utf8"), "hello")
 })
 
-test("write is refused outside the roots, through a symlink, in a protected segment, and into tin's own directory", async () => {
+test("write is refused outside the roots, through a symlink, in a protected segment, and into tau's own directory", async () => {
     const fx = fixture({ writeRoots: ["~"] })
     const workspaceOnly = fixture()
     await assert.rejects(call(write, workspaceOnly, { path: "escape/new.txt", content: "x" }), /outside the writable roots/)
-    await assert.rejects(call(write, workspaceOnly, { path: "/etc/tin-test", content: "x" }), /outside the writable roots/)
+    await assert.rejects(call(write, workspaceOnly, { path: "/etc/tau-test", content: "x" }), /outside the writable roots/)
     await assert.rejects(call(write, workspaceOnly, { path: ".git/hooks/pre-commit", content: "x" }), /protected/)
-    await assert.rejects(call(write, fx, { path: path.join(fx.tinDir, "config.json"), content: "{}" }), /never writable/)
+    await assert.rejects(call(write, fx, { path: path.join(fx.tauDir, "config.json"), content: "{}" }), /never writable/)
 })
 
 test("~ in a write means your home, exactly as it does for reads", async () => {
@@ -236,9 +236,9 @@ test("find lists files by glob, with smart case and dotfiles", needsRg, async ()
 
 // ---------------------------------------------------------------------- command descriptions
 
-test("an allowlist entry can describe itself in a `# tin:` line", () => {
+test("an allowlist entry can describe itself in a `# tau:` line", () => {
     const fx = fixture()
-    script(fx, "search", "#!/bin/sh\n# tin: search the web; one argument, the query\nexec true\n")
+    script(fx, "search", "#!/bin/sh\n# tau: search the web; one argument, the query\nexec true\n")
     script(fx, "plain", "#!/bin/sh\nexec true\n")
     writeFileSync(path.join(fx.binDir, "binary"), Buffer.from([0x7f, 0x45, 0x4c, 0x46, 0, 0, 0]), { mode: 0o755 })
     assert.equal(describeCommand(fx.policy, "search"), "search the web; one argument, the query")

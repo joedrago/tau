@@ -72,9 +72,9 @@ test("top-level options are refused before any subcommand", () => {
 })
 
 test("one leading -C reaches another repository, and changes nothing else", () => {
-    assert.deepEqual(allowed("-C", "/tmp/tin-x/3-clone-repo", "log", "--oneline"), [
+    assert.deepEqual(allowed("-C", "/tmp/tau-x/3-clone-repo", "log", "--oneline"), [
         "-C",
-        "/tmp/tin-x/3-clone-repo",
+        "/tmp/tau-x/3-clone-repo",
         "log",
         "--oneline"
     ])
@@ -226,7 +226,7 @@ test("the config hooks that turn a read into an exec are overridden", () => {
 
 test("the environment git runs in carries nothing it can turn into a program", () => {
     const env = childEnv({
-        PATH: "/tin",
+        PATH: "/tau",
         GIT_EXTERNAL_DIFF: "sh",
         GIT_SSH_COMMAND: "sh",
         GIT_CONFIG_GLOBAL: "/tmp/evil",
@@ -250,7 +250,7 @@ test("the environment git runs in carries nothing it can turn into a program", (
     ]) {
         assert.equal(env[key], undefined, key)
     }
-    assert.equal(env.PATH, "/tin")
+    assert.equal(env.PATH, "/tau")
     assert.equal(env.HOME, "/home/joe")
     assert.equal(env.GIT_TERMINAL_PROMPT, "0")
     assert.equal(env.GIT_OPTIONAL_LOCKS, "0")

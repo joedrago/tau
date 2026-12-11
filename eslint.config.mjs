@@ -2,7 +2,7 @@ import js from "@eslint/js"
 import globals from "globals"
 
 export default [
-    { ignores: ["node_modules/**", "tinjs/**"] },
+    { ignores: ["node_modules/**", "taujs/**"] },
     js.configs.recommended,
     {
         files: ["**/*.{js,mjs,cjs}"],

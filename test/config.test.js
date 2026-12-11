@@ -13,18 +13,18 @@ test("defaults are the strict ones", () => {
     assert.deepEqual(fx.policy.warnings, [])
 })
 
-test("the command directory defaults to ~/tinbin", () => {
+test("the command directory defaults to ~/taubin", () => {
     const policy = buildPolicy({
         cwd: "/tmp",
         home: "/no-such-root/someone",
-        tinDir: "/no-such-root/someone/.tin",
-        configPath: "/no-such-root/someone/.tin/does-not-exist.json",
+        tauDir: "/no-such-root/someone/.tau",
+        configPath: "/no-such-root/someone/.tau/does-not-exist.json",
         isDirectory: () => true,
         readFile: () => {
             throw new Error("no config")
         }
     })
-    assert.equal(policy.binDir, path.join("/no-such-root/someone", "tinbin"))
+    assert.equal(policy.binDir, path.join("/no-such-root/someone", "taubin"))
 })
 
 test("a malformed config falls back to defaults instead of widening them", () => {
@@ -32,7 +32,7 @@ test("a malformed config falls back to defaults instead of widening them", () =>
     const policy = buildPolicy({
         cwd: fx.workspace,
         home: fx.home,
-        tinDir: fx.tinDir,
+        tauDir: fx.tauDir,
         configPath: fx.policy.configPath,
         readFile: () => "{ not json"
     })
@@ -53,7 +53,7 @@ test("extra write roots are added to the configured ones, not swapped in", () =>
     const policy = buildPolicy({
         cwd: fx.workspace,
         home: fx.home,
-        tinDir: fx.tinDir,
+        tauDir: fx.tauDir,
         configPath: fx.policy.configPath,
         extraWriteRoots: [fx.outside]
     })
@@ -67,7 +67,7 @@ test("an extra write root that is already configured is not reported as extra", 
     const policy = buildPolicy({
         cwd: fx.workspace,
         home: fx.home,
-        tinDir: fx.tinDir,
+        tauDir: fx.tauDir,
         configPath: fx.policy.configPath,
         extraWriteRoots: [fx.workspace, fx.workspace]
     })
@@ -80,7 +80,7 @@ test("extra write roots that are not directories are dropped with a warning", ()
     const policy = buildPolicy({
         cwd: fx.workspace,
         home: fx.home,
-        tinDir: fx.tinDir,
+        tauDir: fx.tauDir,
         configPath: fx.policy.configPath,
         extraWriteRoots: [path.join(fx.root, "nowhere")]
     })
@@ -95,7 +95,7 @@ test("an extra write root containing binDir disables execution just as a configu
     const policy = buildPolicy({
         cwd: fx.workspace,
         home: fx.home,
-        tinDir: fx.tinDir,
+        tauDir: fx.tauDir,
         configPath: fx.policy.configPath,
         extraWriteRoots: [fx.home]
     })
@@ -140,15 +140,15 @@ test("the model block needs a name, an http(s) endpoint and a context length", (
 })
 
 test("command line overrides win over the model block, and an API key can come from the environment", () => {
-    const file = { model: { name: "a", endpoint: "http://x/v1", contextLength: 1000, apiKeyEnv: "TIN_TEST_KEY", maxTokens: 512 } }
-    const { model } = buildModel(file, { name: "b", contextLength: 2000 }, { TIN_TEST_KEY: "sekrit" })
+    const file = { model: { name: "a", endpoint: "http://x/v1", contextLength: 1000, apiKeyEnv: "TAU_TEST_KEY", maxTokens: 512 } }
+    const { model } = buildModel(file, { name: "b", contextLength: 2000 }, { TAU_TEST_KEY: "sekrit" })
     assert.equal(model.name, "b")
     assert.equal(model.contextLength, 2000)
     assert.equal(model.apiKey, "sekrit")
     assert.equal(model.maxTokens, 512)
 })
 
-test("the whole of ~/.tin is protected, not just the config file", () => {
+test("the whole of ~/.tau is protected, not just the config file", () => {
     const fx = fixture()
-    assert.ok(fx.policy.denyPaths.includes(fx.tinDir))
+    assert.ok(fx.policy.denyPaths.includes(fx.tauDir))
 })

@@ -1,7 +1,7 @@
 /*
  * The model client: one OpenAI-compatible chat-completions endpoint, streamed.
  *
- * This is the whole of what tin needs from pi's provider layer. Every server tin is
+ * This is the whole of what tau needs from pi's provider layer. Every server tau is
  * pointed at — llama-server, mlx_lm.server, vLLM, anything behind lui — speaks this
  * one protocol, so there is no provider table, no per-vendor thinking format and no
  * model catalog: a name, an endpoint and a context length. Anything a particular
@@ -22,9 +22,9 @@ const REASONING_FIELDS = ["reasoning_content", "reasoning", "reasoning_text"]
 export class ModelError extends Error {}
 
 /**
- * Turn tin's transcript into what goes on the wire.
+ * Turn tau's transcript into what goes on the wire.
  *
- * tin keeps a little more on each message than the server should see — the
+ * tau keeps a little more on each message than the server should see — the
  * reasoning that came with an answer, and a marker on the compaction summary — and
  * drops it here. Reasoning is never sent back: the chat templates local models use
  * discard it from earlier turns anyway, and the ones that do not would be paying

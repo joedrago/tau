@@ -1,12 +1,12 @@
 #!/bin/sh
 #
-# tin wrapper: ripgrep with its two ways out closed.
+# tau wrapper: ripgrep with its two ways out closed.
 #
-# tin: ripgrep, without --pre and --hostname-bin
+# tau: ripgrep, without --pre and --hostname-bin
 #
 # Link this into your allowlist directory instead of rg itself:
 #
-#     ln -s ~/work/tin/wrappers/rg ~/tinbin/rg
+#     ln -s ~/work/tau/wrappers/rg ~/taubin/rg
 #
 # Do not also link the real rg binary — this wrapper is only worth something if it
 # is the only rg the model can reach.
@@ -23,7 +23,7 @@
 # the allowlist exists to prevent, so all three are refused below.
 #
 # A third route is not a flag at all: rg reads a config file named by
-# RIPGREP_CONFIG_PATH and takes flags — including --pre — out of it. tin used to build
+# RIPGREP_CONFIG_PATH and takes flags — including --pre — out of it. tau used to build
 # its children an environment from scratch, which closed this by accident; it now passes
 # yours through, so the variable does arrive. This wrapper never relied on that either
 # way, on the grounds that being correct only because of something another file does is
@@ -33,7 +33,7 @@
 # -z/--search-zip is left alone deliberately. It runs a decompressor it finds on PATH,
 # picked from the file's extension rather than from anything in the arguments — so the
 # most it reaches is gzip, xz, zstd and their few siblings, never a program named by
-# whoever called this. Set exec.inheritEnv false in tin.json if you want that narrowed
+# whoever called this. Set exec.inheritEnv false in tau.json if you want that narrowed
 # to the decompressors you have allowlisted yourself.
 
 set -eu
@@ -46,7 +46,7 @@ set -eu
 # this script again and recurse.
 
 RG=""
-for candidate in "${TIN_RG-}" /usr/bin/rg /usr/local/bin/rg /opt/homebrew/bin/rg /bin/rg /snap/bin/rg; do
+for candidate in "${TAU_RG-}" /usr/bin/rg /usr/local/bin/rg /opt/homebrew/bin/rg /bin/rg /snap/bin/rg; do
 	if [ -n "$candidate" ] && [ -x "$candidate" ]; then
 		RG=$candidate
 		break
@@ -54,11 +54,11 @@ for candidate in "${TIN_RG-}" /usr/bin/rg /usr/local/bin/rg /opt/homebrew/bin/rg
 done
 
 die() {
-	printf 'rg (tin wrapper): %s\n' "$*" >&2
+	printf 'rg (tau wrapper): %s\n' "$*" >&2
 	exit 1
 }
 
-[ -n "$RG" ] || die "no rg binary found. Set TIN_RG, or edit the candidate list in this script."
+[ -n "$RG" ] || die "no rg binary found. Set TAU_RG, or edit the candidate list in this script."
 
 # --- policy ---------------------------------------------------------------------
 

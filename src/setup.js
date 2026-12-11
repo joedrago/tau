@@ -6,14 +6,14 @@ import { fileURLToPath } from "node:url"
 import { findOnPath } from "./tools/common.js"
 
 /*
- * `tin --setup`: make ~/tinbin and link into it what is worth linking — the
+ * `tau --setup`: make ~/taubin and link into it what is worth linking — the
  * read-only wrappers, the commands with no flag that writes or runs anything, and
- * tinjs, built here if cmake is around. It never asks anything, never overwrites
+ * taujs, built here if cmake is around. It never asks anything, never overwrites
  * something it did not create, and prints what it did. Run it again after
  * installing a tool you did not have yet, and it links only what is new.
  *
- * It does not touch any configuration. ~/.tin/config.json is yours to write (or
- * lui's, if you use its tin harness).
+ * It does not touch any configuration. ~/.tau/config.json is yours to write (or
+ * lui's, if you use its tau harness).
  */
 
 /**
@@ -72,12 +72,12 @@ function ensureSymlink(target, linkPath, label, actions) {
 
 export function runSetup() {
     const isWindows = process.platform === "win32"
-    const tinRoot = path.dirname(path.dirname(fs.realpathSync(fileURLToPath(import.meta.url))))
-    const tinbin = path.join(os.homedir(), "tinbin")
+    const tauRoot = path.dirname(path.dirname(fs.realpathSync(fileURLToPath(import.meta.url))))
+    const taubin = path.join(os.homedir(), "taubin")
     const actions = []
 
-    fs.mkdirSync(tinbin, { recursive: true })
-    actions.push(`~/tinbin ready at ${tinbin}`)
+    fs.mkdirSync(taubin, { recursive: true })
+    actions.push(`~/taubin ready at ${taubin}`)
 
     for (const name of WRAPPED_COMMANDS) {
         if (!findOnPath(name)) {
@@ -86,8 +86,8 @@ export function runSetup() {
         }
         const fileName = isWindows ? `${name}.mjs` : name
         ensureSymlink(
-            path.join(tinRoot, "wrappers", fileName),
-            path.join(tinbin, fileName),
+            path.join(tauRoot, "wrappers", fileName),
+            path.join(taubin, fileName),
             `${fileName} (read-only ${name})`,
             actions
         )
@@ -102,33 +102,33 @@ export function runSetup() {
         // Windows needs the extension on the link name too, since that is the name the
         // model calls it by.
         const linkName = isWindows ? path.basename(found) : name
-        ensureSymlink(found, path.join(tinbin, linkName), linkName, actions)
+        ensureSymlink(found, path.join(taubin, linkName), linkName, actions)
     }
 
     if (!findOnPath("cmake")) {
-        actions.push("cmake: not on PATH, skipped building tinjs")
+        actions.push("cmake: not on PATH, skipped building taujs")
     } else {
-        const tinjsDir = path.join(tinRoot, "tinjs")
-        const buildDir = path.join(tinjsDir, "build")
+        const taujsDir = path.join(tauRoot, "taujs")
+        const buildDir = path.join(taujsDir, "build")
         try {
-            execFileSync("cmake", ["-S", tinjsDir, "-B", buildDir], { stdio: ["ignore", "ignore", "pipe"] })
-            actions.push("tinjs build configured")
+            execFileSync("cmake", ["-S", taujsDir, "-B", buildDir], { stdio: ["ignore", "ignore", "pipe"] })
+            actions.push("taujs build configured")
             execFileSync("cmake", ["--build", buildDir, "--config", "Release"], { stdio: ["ignore", "ignore", "pipe"] })
-            actions.push("tinjs built")
-            const builtBinary = isWindows ? path.join(buildDir, "Release", "tinjs.exe") : path.join(buildDir, "tinjs")
+            actions.push("taujs built")
+            const builtBinary = isWindows ? path.join(buildDir, "Release", "taujs.exe") : path.join(buildDir, "taujs")
             if (fs.existsSync(builtBinary)) {
-                const linkName = isWindows ? "tinjs.exe" : "tinjs"
-                ensureSymlink(builtBinary, path.join(tinbin, linkName), linkName, actions)
+                const linkName = isWindows ? "taujs.exe" : "taujs"
+                ensureSymlink(builtBinary, path.join(taubin, linkName), linkName, actions)
             } else {
-                actions.push("tinjs: build finished but the binary is missing, not linked")
+                actions.push("taujs: build finished but the binary is missing, not linked")
             }
         } catch (err) {
             const detail = err.stderr ? err.stderr.toString().trim().split("\n").pop() : err.message
-            actions.push(`tinjs: build failed (${detail})`)
+            actions.push(`taujs: build failed (${detail})`)
         }
     }
 
-    process.stdout.write("tin --setup\n")
+    process.stdout.write("tau --setup\n")
     for (const action of actions) process.stdout.write(`  • ${action}\n`)
     process.stdout.write("\nDone!\n")
 }

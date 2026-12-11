@@ -1,3 +1,4 @@
+import { MarkdownStream } from "./markdown.js"
 import { formatDuration, formatTokens } from "./term.js"
 
 /*
@@ -21,6 +22,7 @@ export class Renderer {
         this.options = options
         this.inText = false
         this.inReasoning = false
+        this.markdown = undefined
     }
 
     clip(line) {
@@ -33,12 +35,15 @@ export class Renderer {
         const dim = t.style("dim")
         switch (event.type) {
             case "request":
+                // The gap goes in before the spinner, so the answer or tool line that
+                // replaces it lands where the spinner was instead of a line lower.
+                t.gap()
                 t.spin("waiting for the model")
                 break
             case "reasoning":
                 if (this.options.showThinking) {
                     if (!this.inReasoning) {
-                        t.newline()
+                        t.gap()
                         this.inReasoning = true
                     }
                     t.write(t.style("dim", "italic")(event.delta))
@@ -48,20 +53,24 @@ export class Renderer {
                 break
             case "text":
                 if (this.inReasoning) {
-                    t.write("\n\n")
+                    t.newline()
                     this.inReasoning = false
                 }
                 if (!this.inText) {
-                    t.newline()
+                    t.gap()
                     this.inText = true
+                    this.markdown = new MarkdownStream({ style: (...names) => t.style(...names), width: () => t.width })
                 }
-                t.write(event.delta)
+                t.write(this.markdown.push(event.delta))
+                if (this.markdown.collectingTable) t.spin("writing a table")
                 break
             case "toolcall":
                 if (!this.inText) t.spin(`preparing ${event.name}`)
                 break
             case "assistant_end":
                 t.stopSpinner()
+                if (this.markdown) t.write(this.markdown.end())
+                this.markdown = undefined
                 if (this.inText || this.inReasoning) t.newline()
                 if (event.interrupted && (this.inText || this.inReasoning)) t.line(dim("[interrupted]"))
                 this.inText = false
@@ -72,8 +81,9 @@ export class Renderer {
                 // and only then coloured.
                 const plain = this.clip(`▸ ${event.name} ${event.summary}`)
                 const rest = plain.slice(2 + event.name.length)
+                t.gap()
                 t.line(`${t.style("cyan")("▸")} ${t.style("bold", "cyan")(event.name)}${rest}`)
-                t.spin(`running ${event.name}`)
+                t.spin(event.spinner ?? `running ${event.name}`)
                 break
             }
             case "tool_end":
@@ -94,6 +104,7 @@ export class Renderer {
                 }
                 break
             case "compaction_start":
+                t.gap()
                 t.spin(`compacting the conversation (${formatTokens(event.tokens)} tokens)`)
                 break
             case "compaction_end":
@@ -111,6 +122,7 @@ export class Renderer {
                 break
             case "error":
                 t.stopSpinner()
+                t.gap()
                 t.line(t.style("red")(`✗ ${event.message}`))
                 break
             case "turn_end": {
@@ -127,7 +139,7 @@ export class Renderer {
 }
 
 /**
- * The quiet renderer for `tin -p`: the answer on stdout, and on stderr a line per
+ * The quiet renderer for `tau -p`: the answer on stdout, and on stderr a line per
  * tool call and anything that went wrong, so a script reading stdout gets only the
  * answer.
  */
@@ -156,10 +168,10 @@ export class PrintRenderer {
                 if (!event.ok) this.err.write(`  ${preview(event.content, ERROR_LINES).join("\n  ")}\n`)
                 break
             case "error":
-                this.err.write(`tin: ${event.message}\n`)
+                this.err.write(`tau: ${event.message}\n`)
                 break
             case "notice":
-                this.err.write(`tin: ${event.message}\n`)
+                this.err.write(`tau: ${event.message}\n`)
                 break
             case "turn_end":
                 if (this.text.trim()) this.out.write(`${this.text.trim()}\n`)

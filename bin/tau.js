@@ -1,13 +1,13 @@
 #!/usr/bin/env node
-// tin — a small coding agent for local models.
+// tau — a small coding agent for local models.
 //
-//     tin [-r | -c] [DIR...]          talk to the model in this directory
-//     tin -p "prompt" [DIR...]        one turn, no questions, answer on stdout
-//     tin --setup                     make ~/tinbin and link what is worth linking
+//     tau [-r | -c] [DIR...]          talk to the model in this directory
+//     tau -p "prompt" [DIR...]        one turn, no questions, answer on stdout
+//     tau --setup                     make ~/taubin and link what is worth linking
 //
 // The model may write only in the working directory, plus any DIR named here for
-// this one session. It may run only what is linked into ~/tinbin. It reads anything.
-// The model it talks to is the `model` block of ~/.tin/config.json.
+// this one session. It may run only what is linked into ~/taubin. It reads anything.
+// The model it talks to is the `model` block of ~/.tau/config.json.
 
 import { parseArgs } from "node:util"
 import fs from "node:fs"
@@ -17,7 +17,7 @@ import { main, USAGE } from "../src/main.js"
 import { runSetup } from "../src/setup.js"
 
 function fail(message) {
-    process.stderr.write(`tin: ${message}\n`)
+    process.stderr.write(`tau: ${message}\n`)
     process.exit(2)
 }
 

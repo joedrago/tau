@@ -7,7 +7,7 @@ export const fetch = {
         "fetch returns a path rather than the content: read it with read, or pass it to a command. Prefer raw URLs (raw.githubusercontent.com rather than a github.com/blob page) so the file is the document and not the page around it."
     ],
     description:
-        "Download one URL with a plain GET — no cookies, no credentials, no custom headers — to a file tin " +
+        "Download one URL with a plain GET — no cookies, no credentials, no custom headers — to a file tau " +
         "chooses outside the workspace, and return its path. Hosts not on the user's allowed list, and URLs " +
         "that look like they carry data, wait for the user to approve them.",
     parameters: {
@@ -35,7 +35,7 @@ export const clone = {
         "clone returns the path of a read-only reference copy: read, ls, grep and find work in it, and so does git if it is an allowed command, as `git -C <path> log` (it is a depth-1 clone, so there is one commit). It is not writable and is not a place to build or run anything."
     ],
     description:
-        "Make a shallow (depth 1) clone of a git repository over http or https into a directory tin chooses " +
+        "Make a shallow (depth 1) clone of a git repository over http or https into a directory tau chooses " +
         "outside the workspace, and return its path. Anonymous: none of the user's git credentials or " +
         "configuration are used. Hosts not on the user's allowed list wait for the user to approve them.",
     parameters: {

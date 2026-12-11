@@ -5,8 +5,8 @@
  * nothing outside the two buffers is touched. `hex` needs room for twice the
  * digest size plus a NUL — 33, 41 and 65 bytes respectively.
  */
-#ifndef TINJS_DIGEST_H
-#define TINJS_DIGEST_H
+#ifndef TAUJS_DIGEST_H
+#define TAUJS_DIGEST_H
 
 #include <stddef.h>
 #include <stdint.h>

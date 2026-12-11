@@ -2,8 +2,8 @@
  * Putting a question to the person at the keyboard: the network approval menu.
  *
  * Under pi this went through pi's select box, whose answer was the same `undefined`
- * for Esc and for running out of time, and tin had to guess which from the clock.
- * Here tin owns the countdown, so it knows: a number is a choice, Esc is "no", the
+ * for Esc and for running out of time, and tau had to guess which from the clock.
+ * Here tau owns the countdown, so it knows: a number is a choice, Esc is "no", the
  * clock running out is "nobody there", and stopping the turn is neither.
  */
 
@@ -26,8 +26,8 @@ export function makeAsk({ term, keyboard, timeoutMs, onAbort }) {
             const bold = term.style("bold")
             const dim = term.style("dim")
 
-            term.newline()
-            term.write("\x07") // the terminal bell: someone may be in another window
+            term.out.write("\x07") // the terminal bell: someone may be in another window
+            term.gap()
             const [headline, ...detail] = title.split("\n")
             term.line(`${term.style("yellow", "bold")("?")} ${bold(headline)}`)
             for (const line of detail) term.line(dim(line))

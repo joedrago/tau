@@ -33,7 +33,7 @@ const REDIRECTS = new Set([301, 302, 303, 307, 308])
  * is a host like any other, so 192.168.1.5:8080 is asked about, allowed and denied
  * the same way a name is.
  *
- * Only http and https, and never with credentials in it: tin sends no credentials
+ * Only http and https, and never with credentials in it: tau sends no credentials
  * of any kind, and a user:password@ in the URL is one Node would quietly turn into
  * an Authorization header. The fragment is dropped, since it is never sent anyway.
  */
@@ -42,13 +42,13 @@ export function parseTarget(input) {
     try {
         url = new URL(String(input).trim())
     } catch {
-        throw new TinDenied(`tin: "${input}" is not a valid absolute URL.`)
+        throw new TinDenied(`tau: "${input}" is not a valid absolute URL.`)
     }
     if (url.protocol !== "https:" && url.protocol !== "http:") {
-        throw new TinDenied(`tin: only http and https URLs are allowed, not ${url.protocol}`)
+        throw new TinDenied(`tau: only http and https URLs are allowed, not ${url.protocol}`)
     }
     if (url.username !== "" || url.password !== "") {
-        throw new TinDenied("tin: URLs with a user name or password in them are refused — tin sends no credentials of any kind.")
+        throw new TinDenied("tau: URLs with a user name or password in them are refused — tau sends no credentials of any kind.")
     }
     url.hash = ""
 
@@ -181,12 +181,12 @@ export function suspicions(url, branch) {
 
 /*
  * Asking is done through an `ask(title, options)` function supplied by whoever is
- * running tin, which resolves to one of:
+ * running tau, which resolves to one of:
  *
  *   { kind: "chose", index }   the user picked options[index]
  *   { kind: "dismissed" }      the user closed it without choosing — as good as "no"
  *   { kind: "timeout" }        nobody answered in time, which is not the same as "no"
- *   { kind: "unavailable" }    there is no one to ask: tin is running without a terminal
+ *   { kind: "unavailable" }    there is no one to ask: tau is running without a terminal
  *   { kind: "aborted" }        the turn was cancelled while the question was open
  *
  * An "Always" answer is handed to `persist(list, entry)`, where list is "allowHosts"
@@ -204,7 +204,7 @@ export function suspicions(url, branch) {
  * refused.
  */
 export class NetGate {
-    /** What this session fetched and cloned, for /tin. */
+    /** What this session fetched and cloned, for /tau. */
     history = []
 
     sessionHosts = new Set()
@@ -218,7 +218,7 @@ export class NetGate {
         this.persist = persist
     }
 
-    /** Hosts allowed for this session only, for /tin. */
+    /** Hosts allowed for this session only, for /tau. */
     get sessionAllowed() {
         return [...this.sessionHosts]
     }
@@ -308,7 +308,7 @@ export class NetGate {
                 return -1
             case "timeout":
                 throw new TinDenied(
-                    `tin: ${what} needs the user's approval, and nobody answered within ` +
+                    `tau: ${what} needs the user's approval, and nobody answered within ` +
                         `${Math.round(this.policy.askTimeoutMs / 1000)}s, so it did not happen. This is not a ` +
                         `refusal — the user has most likely stepped away. Do not retry it now: carry on with ` +
                         `whatever does not depend on it, and when you finish, say that this request is waiting ` +
@@ -316,33 +316,33 @@ export class NetGate {
                 )
             case "unavailable":
                 throw new TinDenied(
-                    `tin: ${what} needs the user's approval, and this session has no interactive UI to ask ` +
+                    `tau: ${what} needs the user's approval, and this session has no interactive UI to ask ` +
                         `in, so it did not happen. Hosts listed in net.allowHosts in config.json are reached ` +
                         `without asking.`
                 )
             case "aborted":
-                throw new TinDenied(`tin: ${what} was cancelled.`)
+                throw new TinDenied(`tau: ${what} was cancelled.`)
         }
     }
 }
 
 function declined(what) {
     return new TinDenied(
-        `tin: the user declined ${what}. That is their decision for the rest of this session: do not ` +
+        `tau: the user declined ${what}. That is their decision for the rest of this session: do not ` +
             `retry it, and do not try to reach the same thing another way.`
     )
 }
 
 function declinedEarlier(what) {
     return new TinDenied(
-        `tin: the user already declined ${what} earlier in this session. Do not retry it, and do not ` +
+        `tau: the user already declined ${what} earlier in this session. Do not retry it, and do not ` +
             `try to reach the same thing another way.`
     )
 }
 
 function blocked(what) {
     return new TinDenied(
-        `tin: ${what} is denied — the host is on the user's net.denyHosts list. Do not retry it, and do ` +
+        `tau: ${what} is denied — the host is on the user's net.denyHosts list. Do not retry it, and do ` +
             `not try to reach the same thing another way.`
     )
 }
@@ -420,7 +420,7 @@ async function save(response, dest, limit, signal) {
         transform(chunk, _encoding, done) {
             bytes += chunk.length
             if (bytes > limit) {
-                done(new Error(`tin: the response is larger than net.maxFetchBytes (${describeBytes(limit)}); nothing was saved`))
+                done(new Error(`tau: the response is larger than net.maxFetchBytes (${describeBytes(limit)}); nothing was saved`))
             } else {
                 done(null, chunk)
             }
@@ -456,11 +456,11 @@ export async function fetchToFile(start, dest, options) {
         const signal = options.signal ? AbortSignal.any([deadline, options.signal]) : deadline
         const failed = (error) => {
             if (deadline.aborted) {
-                return new Error(`tin: ${target.url.href} timed out after ${Math.round(options.net.timeoutMs / 1000)}s`)
+                return new Error(`tau: ${target.url.href} timed out after ${Math.round(options.net.timeoutMs / 1000)}s`)
             }
-            if (options.signal?.aborted) return new Error(`tin: fetching ${target.url.href} was cancelled`)
+            if (options.signal?.aborted) return new Error(`tau: fetching ${target.url.href} was cancelled`)
             const message = error.message
-            return new Error(message.startsWith("tin:") ? message : `tin: fetching ${target.url.href} failed: ${message}`)
+            return new Error(message.startsWith("tau:") ? message : `tau: fetching ${target.url.href} failed: ${message}`)
         }
 
         let response
@@ -475,7 +475,7 @@ export async function fetchToFile(start, dest, options) {
         if (REDIRECTS.has(status) && location) {
             response.resume()
             if (redirects >= MAX_REDIRECTS) {
-                throw new Error(`tin: ${start.url.href} redirected more than ${MAX_REDIRECTS} times`)
+                throw new Error(`tau: ${start.url.href} redirected more than ${MAX_REDIRECTS} times`)
             }
             target = parseTarget(new URL(location, target.url).href)
             continue
@@ -483,7 +483,7 @@ export async function fetchToFile(start, dest, options) {
         if (status < 200 || status >= 300) {
             response.resume()
             const text = response.statusMessage ? ` ${response.statusMessage}` : ""
-            throw new Error(`tin: ${target.url.href} answered HTTP ${status}${text}; nothing was saved`)
+            throw new Error(`tau: ${target.url.href} answered HTTP ${status}${text}; nothing was saved`)
         }
 
         let bytes
@@ -560,7 +560,7 @@ export function checkBranch(branch) {
         branch.includes("/.")
     if (bad) {
         throw new TinDenied(
-            `tin: "${branch}" is not a branch name clone accepts: letters, digits, ".", "_", "-" and "/", ` +
+            `tau: "${branch}" is not a branch name clone accepts: letters, digits, ".", "_", "-" and "/", ` +
                 `not starting with "-", "." or "/".`
         )
     }
@@ -573,7 +573,7 @@ export function checkBranch(branch) {
  *
  * - protocol.allow pins the transports to http and https. That shuts out `ext::`,
  *   which runs a command, as well as ssh (your agent) and file:// (your disk).
- * - http.followRedirects=false, because a redirect git followed would be one tin
+ * - http.followRedirects=false, because a redirect git followed would be one tau
  *   never saw. A renamed repository fails with an error saying it moved.
  * - core.symlinks=false checks symlinks out as small text files. A reference copy
  *   loses nothing by it, and a link aimed somewhere surprising stays inert.
@@ -644,7 +644,7 @@ const GIT = { name: "git", link: "git", target: "git" }
 /**
  * Run the clone itself.
  *
- * This is tin running git, not the model: the real git off tin's PATH, never the
+ * This is tau running git, not the model: the real git off tau's PATH, never the
  * read-only wrapper in binDir, with a command line the model has no part in beyond
  * the two values above. It goes through execCommand for the same timeout and
  * process-group kill that `run` gets. A clone that fails is removed, since its
@@ -661,7 +661,7 @@ export async function cloneInto(target, dir, branch, policy, signal) {
         })
     } catch (error) {
         if (error.code === "ENOENT") {
-            throw new Error("tin: clone needs git, and there is no git on PATH")
+            throw new Error("tau: clone needs git, and there is no git on PATH")
         }
         throw error
     }
@@ -669,10 +669,10 @@ export async function cloneInto(target, dir, branch, policy, signal) {
 
     rmSync(dir, { recursive: true, force: true })
     if (outcome.timedOut) {
-        throw new Error(`tin: cloning ${target.url.href} timed out after ${Math.round(policy.net.timeoutMs / 1000)}s`)
+        throw new Error(`tau: cloning ${target.url.href} timed out after ${Math.round(policy.net.timeoutMs / 1000)}s`)
     }
-    if (outcome.signal !== null) throw new Error(`tin: cloning ${target.url.href} was cancelled`)
-    throw new Error(`tin: git clone ${target.url.href} failed:\n${outcome.stderr.trim() || `exit code ${outcome.exitCode}`}`)
+    if (outcome.signal !== null) throw new Error(`tau: cloning ${target.url.href} was cancelled`)
+    throw new Error(`tau: git clone ${target.url.href} failed:\n${outcome.stderr.trim() || `exit code ${outcome.exitCode}`}`)
 }
 
 /** The whole of the clone tool, minus the wiring. Returns the clone's path. */

@@ -96,10 +96,10 @@ test("host list entries match exactly, by wildcard, and by port", () => {
 
 test("ordinary URLs do not look suspicious", () => {
     for (const url of [
-        "https://raw.githubusercontent.com/joedrago/tin/main/README.md",
-        "https://github.com/joedrago/tin/blob/main/README.md?raw=true",
-        "https://api.github.com/repos/joedrago/tin/commits?per_page=100&sha=main",
-        "https://github.com/joedrago/tin/archive/038b51e9f1c2d3a4b5c6d7e8f9a0b1c2d3e4f5a6.tar.gz",
+        "https://raw.githubusercontent.com/joedrago/tau/main/README.md",
+        "https://github.com/joedrago/tau/blob/main/README.md?raw=true",
+        "https://api.github.com/repos/joedrago/tau/commits?per_page=100&sha=main",
+        "https://github.com/joedrago/tau/archive/038b51e9f1c2d3a4b5c6d7e8f9a0b1c2d3e4f5a6.tar.gz",
         "https://example.com/blog/how-to-configure-the-thing-inside-the-other-thing-without-breaking-everything",
         "https://docs.rs/serde/latest/serde/de/trait.Deserialize.html",
         "https://registry.example/v2/library/node/blobs/sha256:4f9a1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b",
@@ -430,7 +430,7 @@ test("capture names are sanitized to a bare file name", () => {
 
 test("always allow writes the list in force plus the new host into a new config.json", () => {
     const fx = fixture()
-    const configPath = path.join(fx.tinDir, "config.json")
+    const configPath = path.join(fx.tauDir, "config.json")
     saveHostEntry(configPath, "allowHosts", "docs.example.com", [...DEFAULT_ALLOW_HOSTS])
     const written = JSON.parse(readFileSync(configPath, "utf8"))
     assert.deepEqual(written.net.allowHosts, [...DEFAULT_ALLOW_HOSTS, "docs.example.com"])
@@ -438,7 +438,7 @@ test("always allow writes the list in force plus the new host into a new config.
 
 test("always allow keeps the rest of config.json and its indentation", () => {
     const fx = fixture()
-    const configPath = path.join(fx.tinDir, "config.json")
+    const configPath = path.join(fx.tauDir, "config.json")
     writeFileSync(configPath, '{\n\t"binDir": "~/bin2",\n\t"net": { "askTimeoutMs": 5000, "allowHosts": ["a.example"] }\n}\n')
     saveHostEntry(configPath, "allowHosts", "b.example", ["ignored"])
     saveHostEntry(configPath, "allowHosts", "b.example", ["ignored"])
@@ -457,7 +457,7 @@ test("always allow writes through a symlinked config.json rather than replacing 
     const real = path.join(fx.root, "dotfiles", "config.json")
     mkdirSync(path.dirname(real), { recursive: true })
     writeFileSync(real, "{}")
-    const configPath = path.join(fx.tinDir, "config.json")
+    const configPath = path.join(fx.tauDir, "config.json")
     symlinkSync(real, configPath)
     saveHostEntry(configPath, "allowHosts", "docs.example.com", [])
     assert.ok(lstatSync(configPath).isSymbolicLink())
@@ -466,7 +466,7 @@ test("always allow writes through a symlinked config.json rather than replacing 
 
 test("always allow refuses to rewrite a config.json it cannot parse", () => {
     const fx = fixture()
-    const configPath = path.join(fx.tinDir, "config.json")
+    const configPath = path.join(fx.tauDir, "config.json")
     writeFileSync(configPath, "{ not json")
     assert.throws(() => saveHostEntry(configPath, "denyHosts", "x.example", []))
     assert.equal(readFileSync(configPath, "utf8"), "{ not json")

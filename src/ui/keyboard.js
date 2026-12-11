@@ -1,12 +1,12 @@
 /*
  * The keyboard while a turn is running.
  *
- * readline owns the keyboard at the prompt. While the model works, tin reads raw
+ * readline owns the keyboard at the prompt. While the model works, tau reads raw
  * input itself, because readline's key decoder holds a lone Esc back until another
  * key arrives — and Esc is the key that has to work instantly. What it listens for:
  *
  *   Esc        stop the turn
- *   Ctrl-C     stop the turn; a second within a moment quits tin
+ *   Ctrl-C     stop the turn; a second within a moment quits tau
  *   typing     kept as type-ahead, and put back at the prompt when the turn ends
  *   Enter      queue what was typed; it is sent when the turn ends
  *
@@ -28,7 +28,7 @@ export class Keyboard {
         this.onData = (data) => this.handle(data.toString("utf8"))
     }
 
-    /** Take the keyboard for a turn. `onAbort` stops it; `onQuit` leaves tin. */
+    /** Take the keyboard for a turn. `onAbort` stops it; `onQuit` leaves tau. */
     start({ onAbort, onQuit, onQueued }) {
         this.onAbort = onAbort
         this.onQuit = onQuit
