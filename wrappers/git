@@ -2,6 +2,8 @@
 #
 # tin wrapper: read-only git.
 #
+# tin: read-only git — log, diff, show, status, grep, blame and friends; use -C <dir> to reach another repository
+#
 # Link this into your allowlist directory instead of git itself:
 #
 #     ln -s ~/work/tin/wrappers/git ~/tinbin/git
@@ -15,8 +17,8 @@
 # talked into running another program.
 #
 # Reads are unrestricted, so this reads any repository on the drive: one leading
-# "-C <dir>" is the only top-level option let through. tin_run keeps its own cwd
-# inside the write roots, so this is how git reaches a tin_clone, or a repository
+# "-C <dir>" is the only top-level option let through. run keeps its own cwd
+# inside the write roots, so this is how git reaches a clone, or a repository
 # next door.
 #
 # What this does not do: it does not contain git once git is running. The named
@@ -26,7 +28,7 @@
 # config that matters there: if you have such a driver, that program is reachable.
 # So is one defined in the .git/config of a repository someone else put on your
 # drive, which -C can now reach — an unpacked tarball with its .git still in it,
-# say. Repositories you made, and ones tin_clone made (git writes that config
+# say. Repositories you made, and ones clone made (git writes that config
 # itself), have nothing of the sort. The model can write no config of its own:
 # tin keeps it out of .git and out of your home.
 

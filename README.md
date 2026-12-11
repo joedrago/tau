@@ -1,98 +1,183 @@
 # tin
 
-**The best way to contain your pi is in a tin.**
+**A small coding agent for local models, with the lid on.**
 
-tin is an extension for [pi](https://pi.dev) that replaces its capability set with a much
-smaller one, so you can point a local model at a directory and walk away.
+tin talks to one OpenAI-compatible endpoint — llama-server, mlx_lm, anything behind
+[lui](https://github.com/joedrago/lui) — and gives the model a short, fixed list of tools,
+so you can point it at a directory and walk away.
 
-| | |
-|---|---|
-| **Read** | Anywhere. `read`, `ls`, `grep` and `find` are untouched — it is all your own machine. |
-| **Write** | Only inside the workspace. Symlinks are resolved first, so a link out of the tree is not a way out. |
-| **Execute** | Only what you have symlinked into `~/tinbin`, run directly with an argument array. There is no shell. |
-| **Network** | A plain GET or a shallow clone, into a file tin chooses. Any host you have not listed is asked about first. |
-| **Everything else** | Denied. Tools tin does not recognize — including ones a future pi version adds — are unavailable until you say otherwise. |
+|                     |                                                                                                             |
+| ------------------- | ----------------------------------------------------------------------------------------------------------- |
+| **Read**            | Anywhere. `read`, `ls`, `grep` and `find` work on the whole machine — it is all your own.                   |
+| **Write**           | Only inside the workspace. Symlinks are resolved first, so a link out of the tree is not a way out.         |
+| **Execute**         | Only what you have symlinked into `~/tinbin`, run directly with an argument array. There is no shell.       |
+| **Network**         | A plain GET or a shallow clone, into a file tin chooses. Any host you have not listed is asked about first. |
+| **Everything else** | Not there. The nine tools below are the whole list; there are no extensions and no way to add one.          |
 
-`bash` and `powershell` are not gated, they are gone: the model never sees them in its tool
-list. In their place is `tin_run`, which takes a command name and an array of arguments and
-execs it with no shell in between. Nothing is expanded — no pipes, no `>`, no globs, no
-`$(...)` — so redirection cannot be used to write where the write gate would have said no.
+There is no `bash`. In its place is `run`, which takes a command name and an array of
+arguments and execs it with no shell in between. Nothing is expanded — no pipes, no `>`,
+no globs, no `$(...)` — so redirection cannot be used to write where the write gate would
+have said no.
 
 Output still has to reach the next command somehow, and [capture](#capturing-output) is how:
 tin writes the command's stdout to a file of its own choosing and hands back the path. The
 model never names the destination, so this stays true — there is no `>` to point anywhere.
+
+tin started life as an extension for [pi](https://pi.dev), and most of its effort went into
+switching pi's features off. Now it is the harness itself: plain ES modules, no runtime
+dependencies, and nothing between the model and the policy.
+
+## The tools
+
+| Tool    | What it does                                                                              |
+| ------- | ----------------------------------------------------------------------------------------- |
+| `read`  | A text file, 2000 lines or 50 KB at a time, with `offset` and `limit` to page through it. |
+| `ls`    | A directory, sorted, directories marked with `/`.                                         |
+| `grep`  | File contents by regex, through ripgrep, respecting `.gitignore`.                         |
+| `find`  | Files by glob, through ripgrep, respecting `.gitignore`.                                  |
+| `write` | Create or overwrite a file — inside a write root.                                         |
+| `edit`  | Exact-text replacements in a file — inside a write root.                                  |
+| `run`   | One command from `~/tinbin`, with an argument array.                                      |
+| `fetch` | GET one URL into a file tin chooses.                                                      |
+| `clone` | A shallow, anonymous clone of a git repository into a directory tin chooses.              |
+
+`grep` and `find` need `rg` on your `PATH`; without it they are left out and tin says so
+when it starts. tin runs that `rg` itself, with an argument list it builds, so it is not the
+same thing as the model running `rg` — see [`rg`](#rg--ripgrep-without-its-exec-flags) for
+the difference.
 
 ## Install
 
 ```sh
 git clone https://github.com/joedrago/tin.git
 cd tin
-npm install
-npm run setup
+ln -s "$(pwd)/bin/tin.js" ~/bin/tin     # or anywhere on your PATH; npm link works too
+tin --setup
 ```
 
-`npm run setup` is `tin --setup`, which is the block of `ln -s` and `cmake` commands
-this used to ask you to copy by hand: it links [the extension](#tinjs) into
-`~/.pi/agent/extensions`, creates `~/tinbin`, links in the [read-only `git` and `rg`
-wrappers](#ready-made-wrappers) and the [genuinely inert commands](#allowing-commands)
-that are actually on your machine, and builds and links [`tinjs`](#tinjs). It never
-asks anything, and it prints what it did:
+There is nothing to `npm install` to run it: tin uses only what ships with Node (22 or
+later). `npm install` is for working on tin — prettier and eslint.
+
+`tin --setup` creates `~/tinbin`, links in the [read-only `git` and `rg`
+wrappers](#ready-made-wrappers) and the [genuinely inert commands](#allowing-commands) that
+are actually on your machine, and builds and links [`tinjs`](#tinjs). It never asks
+anything, never overwrites something it did not create, and prints what it did:
 
 ```
 tin --setup
-  • linked the pi extension
   • ~/tinbin ready at /home/you/tinbin
   • linked git (read-only git)
   • linked rg (read-only rg)
   • linked jq
   • grep: not on PATH, skipped
   ...
-  • tinjs build configured
   • tinjs built
   • linked tinjs
 
 Done!
 ```
 
-It never overwrites something already at a link path that it did not create either
-— run it again after installing a tool you did not have yet, or after pulling an
-update that changed a wrapper, and it links only what is new.
+Run it again after installing a tool you did not have yet, and it links only what is new.
+It does not touch any configuration.
 
-That's the whole extension: pi picks it up on its next launch, and you can point it
-at any directory as usual. The one more piece worth having is `tin` itself, the
-frontend below that starts pi with [extra write roots](#extra-write-roots-for-one-session)
-for a session — symlink it onto your `PATH` if you want it:
+Then tell tin where the model is, in `~/.tin/config.json`:
 
-```sh
-ln -s "$(pwd)/bin/tin" ~/bin/tin
+```json
+{
+    "model": {
+        "name": "qwen",
+        "endpoint": "http://localhost:8080/v1",
+        "contextLength": 131072
+    }
+}
 ```
 
-Nothing here is required, though: every piece `--setup` automates is also just a
-symlink or a `cmake` invocation, described in its own section below for doing by
-hand or doing differently.
+That is the whole of the required configuration. If [lui](#with-lui) runs your model, it
+can write this block for you.
+
+## Using it
+
+```sh
+tin                       # talk to the model; it may write in this directory
+tin ../shared ~/notes     # and in those two as well, for this session only
+tin -c                    # pick up this directory's most recent session
+tin -r                    # choose one of this directory's sessions to pick up
+tin -p "summarise TODO.md"  # one turn, no questions, the answer on stdout
+tin --model other --endpoint http://box:8080/v1 --context 32k   # override the config once
+```
+
+At the prompt, type a message and press Enter. A pasted block is one message, newlines and
+all; a line ending in `\` continues on the next; `/edit` opens `$EDITOR` for anything
+longer.
+
+While the model works:
+
+- **Esc** stops the turn. A command that is running is killed, with everything it started.
+- **Ctrl-C** does the same; a second one within a moment quits tin.
+- **Typing** is kept: what you type comes back at the prompt when the turn ends, and
+  pressing Enter queues it to be sent as the next message.
+
+The model's reasoning is hidden behind a "thinking" spinner; `/think` shows it. Each turn
+ends with a footer saying how full the context is, how many tools ran, and how long it took:
+
+```
+ctx 41.2k/262.1k · 7 tool calls · 38.0s
+```
+
+| Command    |                                                                                            |
+| ---------- | ------------------------------------------------------------------------------------------ |
+| `/tin`     | The policy in force: model, write roots, protected paths, commands, network, session file. |
+| `/new`     | Start a new session.                                                                       |
+| `/compact` | Summarise the conversation so far, to free up context.                                     |
+| `/think`   | Show or hide the model's reasoning.                                                        |
+| `/edit`    | Write the next message in `$EDITOR`.                                                       |
+| `/help`    | The list.                                                                                  |
+| `/exit`    | Leave (Ctrl-D does too).                                                                   |
+
+### Sessions
+
+Every message is appended to `~/.tin/sessions/<this directory>/<time>.jsonl` as it
+happens, so closing the terminal loses nothing. `tin -c` picks up the most recent session
+for the directory you are in and `tin -r` lists them to choose from. History is a straight
+line: there is no branching, and no export.
+
+When the conversation nears the model's context length, tin has the model summarise
+everything but the most recent stretch, and carries on from the summary. `/compact` does
+the same on demand.
+
+### Instructions
+
+`~/.tin/AGENTS.md` is read into every session, and then the first `AGENTS.md` or
+`CLAUDE.md` in each directory from `/` down to the working directory, nearest last. Note
+that the workspace is writable, so a file the model writes there today is in its prompt
+tomorrow; that is a reason to read a diff that touches `AGENTS.md`.
+
+### With lui
+
+[lui](https://github.com/joedrago/lui) has a tin harness. Turn it on, and lui writes the
+`model` block of `~/.tin/config.json` — name, endpoint, context length and output cap —
+whenever a model is Ready, leaving everything else in the file alone:
+
+```sh
+lui set harness.tin.enabled true
+```
+
+Restart tin after lui switches models; it reads its config when it starts.
 
 ## Extra write roots for one session
 
 The workspace is the only writable directory, which is the point, right up until the job
-genuinely spans two of them. `bin/tin` starts pi with the directories you name added to
-the write roots for that session and no longer:
+genuinely spans two of them. Name the others on the command line and they are writable for
+that session and no longer:
 
 ```sh
-ln -s /path/to/tin/bin/tin ~/bin/tin
-
-tin                     # exactly a plain pi: the working directory and nothing else
-tin ../shared ~/notes   # those two as well, until you close the session
-tin -r ../shared        # the same, picking a session to resume
+tin ../shared ~/notes
 ```
 
-Order does not matter, `-r` is handed to pi, and anything else beginning with `-` is
-refused rather than quietly forwarded. A directory that does not exist is an error from
-the shell you are still looking at, not a warning inside a session you have already
-started.
-
-tin prints the roots it ended up with as the session opens, with the temporary ones
-marked, because a root you granted on a command line an hour ago is exactly the kind of
-thing worth being reminded of:
+A directory that does not exist is an error from the shell you are still looking at, not
+a warning inside a session you have already started. tin prints the roots it ended up with
+as the session opens, with the temporary ones marked, because a root you granted on a
+command line an hour ago is exactly the kind of thing worth being reminded of:
 
 ```
 tin: writable directories
@@ -100,13 +185,11 @@ tin: writable directories
   /home/you/notes  (this session only)
 ```
 
-`/tin` shows them too, and says which of them came from the environment. The wrapper
-resolves nothing relative to itself, so a symlink onto your `PATH` is the whole
-installation.
+`/tin` shows them too.
 
 ## Allowing commands
 
-Create the directory and link in exactly what you are willing to let the model run:
+Link in exactly what you are willing to let the model run:
 
 ```sh
 mkdir -p ~/tinbin
@@ -118,15 +201,12 @@ ln -s "$(command -v jq)"      ~/tinbin/jq
 The model can then call them:
 
 ```
-tin_run { command: "rg", args: ["-n", "TODO", "src"] }
-tin_run { command: "git", args: ["status", "--short"] }
+run { command: "rg", args: ["-n", "TODO", "src"] }
+run { command: "git", args: ["status", "--short"] }
 ```
 
-`/tin` prints the policy in force: config path, write roots, protected paths, and the
-commands currently linked. If `~/tinbin` is empty, nothing can be executed at all, which is
-a perfectly reasonable way to run.
-
-Adding and removing links takes effect immediately — no restart, no reload.
+If `~/tinbin` is empty, nothing can be executed at all, which is a perfectly reasonable way
+to run. Adding and removing links takes effect immediately — no restart.
 
 **Choose these carefully.** The allowlist is the whole security model for execution. Linking
 `bash`, `sh`, `python`, `node`, `perl`, `make`, `npm`, `docker` or `env` hands back general
@@ -151,6 +231,23 @@ secret, `jq` is enough to read it — see [`exec.inheritEnv`](#execinheritenv-fa
 If what you wanted from `python` or `node` was a scratch script to chew on some data,
 [`tinjs`](#tinjs) is that without the general code execution.
 
+### Saying what a command is for
+
+The model sees the names in `~/tinbin`. A name is often enough — `jq`, `wc` — and often
+not: `lui-web-search` was used for months by a model guessing what its name meant. A
+script can say what it is for in a comment near the top:
+
+```sh
+#!/bin/sh
+# tin: search the web through lui; one argument, the query; prints JSON results
+```
+
+tin reads the first twenty lines of each entry for a `# tin:` line (or `// tin:` in a
+`.mjs`) and lists the command with it, so the prompt reads
+`lui-web-search — search the web through lui; ...`. Binaries are not read. It is safe to
+put in front of the model for the same reason the allowlist is safe to trust: nothing the
+model does can write into `~/tinbin`. This is all tin has in place of skills.
+
 ## Writing a wrapper
 
 Linking a binary gives away everything that binary can do. Often what you actually want
@@ -159,8 +256,8 @@ dangerous parts and passes the rest through. A few things are worth knowing befo
 write one:
 
 - **`PATH` is yours, unchanged.** `grep`, `sed`, `cut` and `realpath` are all reachable,
-  so a wrapper is written the way you would write any other script. `~/tinbin` is *not*
-  added to it: that directory is the table `tin_run` resolves a command name against, and
+  so a wrapper is written the way you would write any other script. `~/tinbin` is _not_
+  added to it: that directory is the table `run` resolves a command name against, and
   what a script finds once it is running is a different question with a different answer.
   Under `exec.inheritEnv: false` the old rule applies instead — nothing but `binDir` is on
   `PATH`, and absolute paths are the only way out.
@@ -177,6 +274,7 @@ write one:
 - **Push the real guarantee downwards.** If the underlying system can enforce what you
   want — a read-only account, a restricted token — let it. The wrapper's job is then
   only to protect the credential, which is a much smaller thing to get right.
+- **Say what it is for**, in a [`# tin:` line](#saying-what-a-command-is-for).
 
 ## Ready-made wrappers
 
@@ -192,13 +290,13 @@ the rules above: each calls the real binary by absolute path, chosen from a shor
 the usual locations at the top of the script. Edit that list if yours lives somewhere
 else. Naming it outright rather than looking it up keeps the wrapper independent of the
 `PATH` it inherits — including your own, if you have put `~/tinbin` on it to use these
-by hand, where a bare `git` would find the wrapper again and recurse. Read the one you link before you link it —
-you are the one who ends up trusting it.
+by hand, where a bare `git` would find the wrapper again and recurse. Read the one you
+link before you link it — you are the one who ends up trusting it.
 
 Windows has no `/bin/sh`, so a wrapper that is worth having there is written for Node
 instead and named `.mjs` — see [Windows](#windows) below. `git` and `git.mjs` are the
 same policy in two languages, which means a rule added to one is missing from the other
-until it is added there too. `test/wrapper-git.test.ts` covers the Node one.
+until it is added there too. `test/wrapper-git.test.js` covers the Node one.
 
 ### `git` — read-only git
 
@@ -215,11 +313,11 @@ into an exec:
 - **Top-level options are refused outright, except one leading `-C <dir>`.** `-c` sets
   any config key — a pager, an alias, an external diff — and `--exec-path`, `--git-dir`
   and `--config-env` are no better. `-C` only changes directory, and reads are
-  unrestricted, so `git -C ../other log` and `git -C <a tin_clone> diff` work from
-  anywhere; `tin_run`'s own `cwd` stays inside the write roots. The one thing to know
-  about reaching *any* repository: git trusts a repository's own `.git/config`, and a
+  unrestricted, so `git -C ../other log` and `git -C <a clone> diff` work from
+  anywhere; `run`'s own `cwd` stays inside the write roots. The one thing to know
+  about reaching _any_ repository: git trusts a repository's own `.git/config`, and a
   diff or filter driver defined there runs when you diff or check status in it. Yours,
-  and ones `tin_clone` made, define none; one someone else put on your drive with its
+  and ones `clone` made, define none; one someone else put on your drive with its
   `.git` intact could.
 - **Options that name a file to write or a program to run are refused**, including
   through abbreviations. Git expands any unambiguous prefix, so `--open-f=/bin/sh`
@@ -248,10 +346,7 @@ flags that hand it a program, and the wrapper is mostly those:
   exists only to steer the first. `--pre` runs a command of your choosing on every file
   before searching it, which is general code execution wearing a search flag.
 - **`--no-config` is passed on every call**, and `RIPGREP_CONFIG_PATH` is unset. A config
-  file can contain `--pre` as easily as a command line can. tin used to drop that variable
-  on its way into the child and no longer does, which is exactly why the wrapper never
-  leaned on it: a wrapper that is only correct because of something another file does is a
-  wrapper that breaks quietly when that file changes. This one did not.
+  file can contain `--pre` as easily as a command line can.
 - **Everything after `--` is left alone**, so a pattern that looks like a flag is still
   searchable. Before it, an argument that merely resembles one of the refused flags is
   refused rather than reasoned about.
@@ -262,7 +357,12 @@ so what it can reach is `gzip`, `xz`, `zstd` and their handful of siblings, and 
 program the model named. Under `exec.inheritEnv: false` it narrows further, to whichever
 of those you have linked yourself.
 
-`test/wrapper-rg.test.ts` covers the Node one.
+The `grep` and `find` tools are a different case: there tin runs the real `rg` itself,
+and the model supplies only a pattern and a glob, which land after `--` or in the value of
+a flag tin chose. tin passes `--no-config`, unsets `RIPGREP_CONFIG_PATH`, and never passes
+`--pre`, so they get what the wrapper gets without needing it.
+
+`test/wrapper-rg.test.js` covers the Node one.
 
 ## tinjs
 
@@ -275,18 +375,18 @@ allowlist exists to prevent.
 it cannot write. Standard ES2023 is all there — regular expressions with named groups
 and lookbehind, `JSON`, `Map`, `Set`, typed arrays, `Date`, `BigInt`, classes,
 `async`/`await` — plus `read`, `readBytes` (whole file or a byte slice by offset and
-length), `stat`, `readdir`, `walk`, `readlink`, `lines` (`.gz` and `.xz` files too), `print`,
-`console`, `inspect`, `args` and `exit`, and a handful that only compute: `gzip` and
-`deflate` with their inverses, `unxz`, `md5`/`sha1`/`sha256`, `crc32`/`adler32`, and
-`TextEncoder`/`TextDecoder`. Nothing else. There is no function that creates a file, opens a socket, starts a process,
-reads the environment or loads a module, because the engine's host bindings are not
-compiled into the binary at all.
+length), `stat`, `readdir`, `walk`, `readlink`, `lines` (`.gz` and `.xz` files too),
+`print`, `console`, `inspect`, `args` and `exit`, and a handful that only compute: `gzip`
+and `deflate` with their inverses, `unxz`, `md5`/`sha1`/`sha256`, `crc32`/`adler32`, and
+`TextEncoder`/`TextDecoder`. Nothing else. There is no function that creates a file, opens
+a socket, starts a process, reads the environment or loads a module, because the engine's
+host bindings are not compiled into the binary at all.
 
-Building it and linking it into `tinbin` is [its own README](tinjs/README.md#building).
-Once it is there:
+`tin --setup` builds and links it when cmake is around; doing it by hand is
+[its own README](tinjs/README.md#building). Once it is there:
 
 ```
-tin_run { command: "tinjs", args: ["-e", "print(JSON.parse(read('package.json')).version)"] }
+run { command: "tinjs", args: ["-e", "print(JSON.parse(read('package.json')).version)"] }
 ```
 
 `read` wants the whole file in memory, which stops being reasonable around the size of
@@ -294,7 +394,7 @@ the log you actually wanted to search. `lines` is the same read one line at a ti
 holds only the line it is on:
 
 ```
-tin_run { command: "tinjs", args: ["-e",
+run { command: "tinjs", args: ["-e",
   "let n=0; for (const l of lines(args[0])) if (l.includes(' ERROR ')) n++; print(n)",
   "access.log"] }
 ```
@@ -310,17 +410,17 @@ leaves out and why, and how the vendored engine is updated.
 
 ## Capturing output
 
-There is no shell, so there is no `|` and no `>`, and for a long time that meant the only
-way one command's output reached another was through the conversation: the model read it,
-retyped it into a file, and read it back. That works for twenty lines and fails for
-twenty thousand, both on cost and because a model retyping a large payload verbatim gets
-it subtly wrong.
+There is no shell, so there is no `|` and no `>`, and without help the only way one
+command's output reaches another is through the conversation: the model reads it, retypes
+it into a file, and reads it back. That works for twenty lines and fails for twenty
+thousand, both on cost and because a model retyping a large payload verbatim gets it
+subtly wrong.
 
 `capture` is the way across. Ask for it and the command's stdout goes to a file instead
 of coming back whole:
 
 ```
-tin_run { command: "rg", args: ["--json", "TODO", "src"], capture: true }
+run { command: "rg", args: ["--json", "TODO", "src"], capture: true }
 ```
 
 ```
@@ -337,7 +437,7 @@ command, which is where `tinjs`'s `lines` comes in, since the whole file never h
 anywhere:
 
 ```
-tin_run { command: "tinjs", args: ["summarise.js", "/tmp/tin-4f9a.../1-rg.out"] }
+run { command: "tinjs", args: ["summarise.js", "/tmp/tin-4f9a.../1-rg.out"] }
 ```
 
 What comes back from a captured run is the shape of the file and its first thirty lines,
@@ -350,7 +450,7 @@ Some details that matter:
   by another name: nothing in the call names a destination, so it cannot be pointed at
   `~/.ssh/authorized_keys`. The directory is created under the OS temp directory on the
   first capture of a session, with a fresh random name, and it is never writable — it is
-  on the same list as tin's own config and the allowlist directory.
+  on the same list as tin's own directory and the allowlist directory.
 - **stderr is not in the file.** It comes back in the result as it always has. A capture
   file is data for another program to read, and a warning interleaved into it corrupts
   that quietly; a warning in the result is in front of you instead.
@@ -362,15 +462,15 @@ Some details that matter:
   it is a backstop against a runaway rather than a limit you work around. In practice
   `exec.timeoutMs` stops most things long before it.
 
-## Network: `tin_fetch` and `tin_clone`
+## Network: `fetch` and `clone`
 
 A model working on code wants the documentation for the library it is calling,
 or the source of it, constantly. Two tools make that possible without handing over
 a network client:
 
 ```
-tin_fetch { url: "https://raw.githubusercontent.com/owner/repo/main/README.md" }
-tin_clone { url: "https://github.com/owner/repo", branch: "v2" }
+fetch { url: "https://raw.githubusercontent.com/owner/repo/main/README.md" }
+clone { url: "https://github.com/owner/repo", branch: "v2" }
 ```
 
 Each gives back a path and nothing else to do with: the fetched file or the cloned
@@ -397,22 +497,22 @@ that:
 
 ### Hosts, and asking
 
-Every request is to a *host* — the name or IP address in the URL, plus `:port`
+Every request is to a _host_ — the name or IP address in the URL, plus `:port`
 when it is not the scheme's default. The ones on `net.allowHosts` go through without
 asking; by default that is GitHub (including the hosts its downloads redirect to)
 and the main package registries. The ones on `net.denyHosts` are refused without
 asking. For anything else, tin asks:
 
 ```
-tin_fetch wants to reach a host that is not on your allowed list: docs.example.com
+? fetch wants to reach a host that is not on your allowed list: docs.example.com
 
   GET https://docs.example.com/guide/install.md
-
-  > Allow once
-    Allow docs.example.com for this session
-    Always allow docs.example.com (adds it to tin.json)
-    Deny
-    Always deny docs.example.com (adds it to tin.json)
+  1) Allow once
+  2) Allow docs.example.com for this session
+  3) Always allow docs.example.com (adds it to config.json)
+  4) Deny
+  5) Always deny docs.example.com (adds it to config.json)
+  press 1-5, or Esc to deny · 57s
 ```
 
 An IP address is a host like any other. `localhost`, `192.168.1.5:8080` and
@@ -420,7 +520,7 @@ An IP address is a host like any other. `localhost`, `192.168.1.5:8080` and
 do not recognise is the whole of the protection against the model poking at your
 own network.
 
-The two "Always" answers write to `tin.json` for you, keeping everything else in
+The two "Always" answers write to `config.json` for you, keeping everything else in
 it as it was. A plain "Deny" holds for the rest of the session, so you are not asked
 twice.
 
@@ -438,8 +538,8 @@ you first. Query strings are otherwise sent as written: `?raw=true` and
 did not answer rather than that you refused: that you have probably stepped away,
 that it should carry on with what does not depend on the request, and that it
 should say at the end what is waiting for you. A session you walked away from
-stalls for a minute per unlisted host, and then gets on without them. With no UI at
-all, unlisted hosts are simply not reached.
+stalls for a minute per unlisted host, and then gets on without them. Under
+`tin -p` there is nobody to ask, and unlisted hosts are simply not reached.
 
 ## Windows
 
@@ -453,7 +553,7 @@ what you can put in it is narrower:
 - **An entry with no extension will not run.** Windows starts an image, not a shebang
   line, so a POSIX script named `git` is not something it can launch. Wrappers meant for
   Windows carry an extension, and the model calls them by it.
-- **`.mjs`, `.cjs` and `.js` entries run under Node**, started with the same node pi is
+- **`.mjs`, `.cjs` and `.js` entries run under Node**, started with the same node tin is
   running on, so there is nothing to find or install. Arguments go straight into `argv`
   with no shell and no cmd in between, and node reads none of its own options out of
   them. This is the good way to write a wrapper with a policy in it: `wrappers/git.mjs`
@@ -484,55 +584,73 @@ at it.
 
 ## Configuration
 
-Optional, at `~/.pi/agent/tin.json`. Every field has a strict default, and a malformed file
-falls back to those defaults rather than to something more permissive.
+`~/.tin/config.json`. Only the `model` block is required. Every other field has a strict
+default, and a malformed file falls back to those defaults rather than to something more
+permissive.
 
 ```json
 {
-  "binDir": "~/tinbin",
-  "writeRoots": ["."],
-  "denySegments": [".git", ".pi", ".agents"],
-  "allowTools": [],
-  "exec": {
-    "timeoutMs": 120000,
-    "maxOutputBytes": 100000,
-    "maxOutputLines": 2000,
-    "maxCaptureBytes": 4294967296,
-    "inheritEnv": true,
-    "passEnv": ["HOME", "USER", "LOGNAME", "LANG", "LC_ALL", "TZ", "TMPDIR"],
-    "env": {}
-  },
-  "net": {
-    "enabled": true,
-    "allowHosts": ["github.com", "raw.githubusercontent.com", "..."],
-    "denyHosts": [],
-    "askTimeoutMs": 60000,
-    "timeoutMs": 120000,
-    "maxFetchBytes": 104857600
-  }
+    "model": {
+        "name": "qwen",
+        "endpoint": "http://localhost:8080/v1",
+        "contextLength": 131072,
+        "maxTokens": 32768,
+        "apiKey": "",
+        "apiKeyEnv": "",
+        "extraBody": {}
+    },
+    "binDir": "~/tinbin",
+    "writeRoots": ["."],
+    "denySegments": [".git", ".pi", ".agents"],
+    "exec": {
+        "timeoutMs": 120000,
+        "maxOutputBytes": 100000,
+        "maxOutputLines": 2000,
+        "maxCaptureBytes": 4294967296,
+        "inheritEnv": true,
+        "passEnv": ["HOME", "USER", "LOGNAME", "LANG", "LC_ALL", "TZ", "TMPDIR"],
+        "env": {}
+    },
+    "net": {
+        "enabled": true,
+        "allowHosts": ["github.com", "raw.githubusercontent.com", "..."],
+        "denyHosts": [],
+        "askTimeoutMs": 60000,
+        "timeoutMs": 120000,
+        "maxFetchBytes": 104857600
+    }
 }
 ```
 
+- **`model.name`**, **`model.endpoint`** and **`model.contextLength`** — what to ask
+  for, where, and how much it can hold. The endpoint is the OpenAI-compatible base URL,
+  the part before `/chat/completions`. `--model`, `--endpoint` and `--context` override
+  them for one run.
+- **`model.maxTokens`** — the cap on one response. Left to the server if absent.
+- **`model.apiKey`** or **`model.apiKeyEnv`** — a bearer token, or the name of the
+  environment variable holding one. Local servers usually want neither.
+- **`model.extraBody`** — merged into every request as written, for whatever a
+  particular server wants: `{ "chat_template_kwargs": { "enable_thinking": false } }`,
+  a temperature, a seed. tin has no per-server settings of its own; this is where they
+  go.
 - **`binDir`** — where allowed commands are linked from. It must live outside every write
   root; if it does not, tin disables execution entirely and says so, because an allowlist
   the model can add to is not an allowlist.
 - **`writeRoots`** — directories the model may write into. Defaults to the session's working
-  directory. Setting this *replaces* the default rather than adding to it.
+  directory. Setting this _replaces_ the default rather than adding to it.
 - **`denySegments`** — path segments that stay read-only at any depth inside a write root.
-  The defaults are the ones that grant code execution or rewrite the agent's own
-  configuration: `.git` (hooks), `.pi` (project extensions and settings), `.agents` (skills).
-- **`allowTools`** — extra tool names to let through the gate, for tools from other
-  extensions you trust.
+  `.git` because hooks are code; `.pi` and `.agents` because they configure other agents
+  you may still run in the same trees.
 - **`exec.maxCaptureBytes`** — the ceiling on one [capture](#capturing-output) file. A
   different kind of limit from `maxOutputBytes` and `maxOutputLines` above it: those keep
   a command's output from swamping the conversation, this one only keeps a runaway from
   filling the disk, so it is set where a mistake is still caught and a real log is not.
-- **`exec.inheritEnv`** — whether an allowed command inherits pi's environment. True by
+- **`exec.inheritEnv`** — whether an allowed command inherits tin's environment. True by
   default, which is the one default here that is not the strict one; see [what the child
   process gets](#what-the-child-process-gets) for why, and for when to turn it off.
 - **`exec.passEnv`** — the variables carried over when `inheritEnv` is false. Ignored
   otherwise.
-- **`net.enabled`** — false takes [`tin_fetch` and `tin_clone`](#network-tin_fetch-and-tin_clone)
+- **`net.enabled`** — false takes [`fetch` and `clone`](#network-fetch-and-clone)
   away entirely.
 - **`net.allowHosts`** and **`net.denyHosts`** — hosts reached, and refused, without
   asking: `example.com` for that host alone, `*.example.com` for everything under it,
@@ -544,22 +662,14 @@ falls back to those defaults rather than to something more permissive.
 - **`net.timeoutMs`** and **`net.maxFetchBytes`** — bounds on one fetch or clone,
   not counting time spent waiting on a question.
 
-One setting also has an environment variable, `TIN_EXTRA_WRITE_ROOTS`: a delimiter-separated
-list of directories, in the shape of `PATH`, *added* to whatever `writeRoots` resolved to
-rather than replacing it. This is what [`bin/tin`](#extra-write-roots-for-one-session) sets,
-and setting it yourself does the same thing. It is read once, at session start, from pi's own
-environment. Allowed commands inherit it by default and are welcome to: the roots it names are
-already in the system prompt and in `/tin`. What keeps it out of the model's reach is that
-`tin_run` takes a command and an argument array and no environment, so nothing the model runs
-can set it for a later session. The roots it names are checked exactly as configured roots are,
-so naming one that contains `binDir` disables execution just the same.
-
 The config is read from your home directory and never from the project, because the model
 can write in the project — a project-local policy file would be a policy the model edits.
-For the same reason the config file itself and `binDir` are never writable, whatever the
-write roots say: those two are how the policy gets rewritten rather than worked within.
-The capture directory is on that list too — its contents are how one command's output
-reaches the next, so a session that could rewrite one could launder a result past you.
+For the same reason **all of `~/.tin/`** and `binDir` are never writable, whatever the
+write roots say: `~/.tin` holds the config, which is how the policy gets rewritten rather
+than worked within, and the session transcripts, which a model that could edit them could
+use to rewrite what it had been told. The capture directory is on that list too — its
+contents are how one command's output reaches the next, so a session that could rewrite
+one could launder a result past you.
 
 tin's own source is not on that list, and does not need to be. The write roots already
 answer the question: work anywhere else and this repository is not a root, so it is safe
@@ -567,23 +677,21 @@ by not being one; work inside it and editing it is the whole reason you are ther
 
 ## What the child process gets
 
-`tin_run` hands the child your environment as it is. `PATH` included, `TERM` included,
+`run` hands the child your environment as it is. `PATH` included, `TERM` included,
 everything; `exec.env` is applied last and wins over any of it.
 
-This is a deliberate reversal of how tin started, which was to build the environment from
-scratch and carry over a short list. The reasoning: `~/tinbin` is the whole execution
-decision, and anything linked there was linked on the understanding that it can do what
-that program can do — a wrapper in it is already allowed to run whatever it likes. Starving
-it of `PATH` did not take that back; it only made ordinary wrappers fail in confusing ways.
-Reads are unrestricted too, so an environment variable is not somewhere the model could not
-have looked anyway. And the model cannot *set* any of this: `tin_run` takes a command and an
-argument array and no environment.
+The reasoning: `~/tinbin` is the whole execution decision, and anything linked there was
+linked on the understanding that it can do what that program can do — a wrapper in it is
+already allowed to run whatever it likes. Starving it of `PATH` does not take that back; it
+only makes ordinary wrappers fail in confusing ways. Reads are unrestricted too, so an
+environment variable is not somewhere the model could not have looked anyway. And the model
+cannot _set_ any of this: `run` takes a command and an argument array and no environment.
 
-**`~/tinbin` is not on that `PATH`, on purpose.** It is the table `tin_run` resolves a
+**`~/tinbin` is not on that `PATH`, on purpose.** It is the table `run` resolves a
 command name against — the tool joins the directory with the name it was given and never
 consults `PATH` at all — and that is the entirety of its job. What a script finds once it is
 running is a separate question, and the answer is your `PATH`, because what your scripts do
-is your decision. Prepending it would also mean a wrapper that calls `git` found *itself*,
+is your decision. Prepending it would also mean a wrapper that calls `git` found _itself_,
 which is a hazard every script in the directory would then have to know about.
 
 The one consequence worth stating plainly: **a variable can be a credential rather than a
@@ -594,8 +702,8 @@ useless to a reader; the agent holds the decrypted one. So this is the case that
 follow from "reads are unrestricted anyway," and it reaches any allowed command that can
 open a unix socket. It costs nothing while nothing in `~/tinbin` speaks ssh — the read-only
 `git` wrapper does not, having no networked subcommand and unsetting `GIT_SSH*` besides —
-but linking the real `ssh` or the real `git` used to hand over a client with no credentials,
-and now hands over your agent. `exec.env` can pin it out without giving up inheritance:
+but linking the real `ssh` or the real `git` hands over your agent. `exec.env` can pin it
+out without giving up inheritance:
 
 ```json
 "exec": { "env": { "SSH_AUTH_SOCK": "" } }
@@ -603,20 +711,23 @@ and now hands over your agent. `exec.env` can pin it out without giving up inher
 
 ### `exec.inheritEnv: false`
 
-Setting it restores the original behaviour: the environment is built from scratch, `PATH` is
-`~/tinbin` alone, `TERM=dumb`, and only the variables named in `passEnv` are carried over —
-by default `HOME`, `USER`, `LOGNAME`, `LANG`, `LC_ALL`, `TZ` and `TMPDIR`. On Windows the
-default list also carries `SystemRoot`, `windir`, `SystemDrive`, `ComSpec`, `PATHEXT`,
-`USERPROFILE`, `USERNAME`, `APPDATA`, `LOCALAPPDATA`, `TEMP`, `TMP`, `NUMBER_OF_PROCESSORS`
-and `PROCESSOR_ARCHITECTURE`, without which most programs there fail in ways that are hard to
+Setting it builds the environment from scratch instead: `PATH` is `~/tinbin` alone,
+`TERM=dumb`, and only the variables named in `passEnv` are carried over — by default
+`HOME`, `USER`, `LOGNAME`, `LANG`, `LC_ALL`, `TZ` and `TMPDIR`. On Windows the default list
+also carries `SystemRoot`, `windir`, `SystemDrive`, `ComSpec`, `PATHEXT`, `USERPROFILE`,
+`USERNAME`, `APPDATA`, `LOCALAPPDATA`, `TEMP`, `TMP`, `NUMBER_OF_PROCESSORS` and
+`PROCESSOR_ARCHITECTURE`, without which most programs there fail in ways that are hard to
 read. Setting `passEnv` yourself replaces the whole list, Windows names included; it is
 ignored entirely while `inheritEnv` is true.
 
 Worth it in two cases. If you link real binaries rather than wrappers, the narrow `PATH` is a
 real second line: `find -exec sh -c` and `fd -x` have to find `sh` before they can run it, and
-under this setting there is nowhere to find it. And if pi's environment holds a credential you
+under this setting there is nowhere to find it. And if tin's environment holds a credential you
 would rather no allowed command could use, this is the setting that keeps it out — bearing in
 mind that `jq -n env` prints the environment, and `jq` is on the inert list above.
+
+Either way:
+
 - stdin is closed, so nothing sits waiting for input. Nothing is piped in either: a
   command that only reads stdin has no way to be fed, and the way output travels between
   commands is [capture](#capturing-output) and a path.
@@ -633,13 +744,12 @@ by `exec.maxCaptureBytes`.
 
 ## What tin is not
 
-tin is a policy layer inside the pi process. It is not an OS sandbox, and pi's own
-[security notes](https://pi.dev) are clear that pi does not have one. Specifically:
+tin is a policy inside one process. It is not an OS sandbox. Specifically:
 
 - **The commands you allow are trusted completely.** Once `git` runs, it runs as you, with
-  your files. tin decides *what* may start, not what it does afterwards.
+  your files. tin decides _what_ may start, not what it does afterwards.
 - **Reads are unrestricted by design, and the network is not closed.** A model that can
-  read `~/.ssh` and then reach a host can move data out — through `tin_fetch` to a host
+  read `~/.ssh` and then reach a host can move data out — through `fetch` to a host
   you allowed, or through anything in `~/tinbin` that talks to the network. tin asks
   before any host you have not listed and flags the obvious shapes of data in a URL,
   which catches the careless attempt, not a patient one. If that matters for your threat
@@ -647,37 +757,48 @@ tin is a policy layer inside the pi process. It is not an OS sandbox, and pi's o
 - **An allowed host is trusted with its name.** tin decides by the host in the URL and
   lets the system resolve it, so a name you allowed that resolves to `127.0.0.1` reaches
   `127.0.0.1`. The built-in list is hosts where that is not a realistic concern.
-- **It does not contain other extensions.** Anything else you load runs with full
-  permissions and could remove tin's handlers.
-- **`!` commands are yours.** Shell commands you type yourself are not gated — you are not
-  the thing being sandboxed.
-- **There is a theoretical write race.** The path is canonicalized and checked, then pi's
-  tool performs the write. Swapping a symlink in between would need the ability to create
-  symlinks, which needs an allowed command that can.
+- **There is a narrow write race.** `write` and `edit` check the path, create its
+  directory, check again, and open the file without following a symlink at its last
+  step. What is left is a directory swapped for a link between the second check and the
+  open, which needs an allowed command that can make symlinks, running at the same time.
 - **`tinjs` rests on the engine being sound.** It has no function that writes, so there is
   no policy to get wrong — but it is an interpreter running attacker-chosen source, and a
   memory-safety bug in quickjs would be a way out that no amount of curation upstream of it
   would catch. That is a much higher bar than a forgotten `os.execute`, which is why the
   batteries are the engine's rather than something linked in beside it, but it is not zero.
 
-For genuinely untrusted work, run the whole thing in a container or VM. tin is for the much
-more common case: a local model, your own machine, and a strong preference that it not touch
-anything outside the directory you pointed it at.
+For genuinely untrusted work, run the whole thing in a container or VM — lui's
+`lui sandbox tin` does this with nono. tin is for the much more common case: a local model,
+your own machine, and a strong preference that it not touch anything outside the directory
+you pointed it at.
 
 ## Development
 
 ```sh
-npm install
-npm test          # policy, path containment, and real subprocess behavior
-npm run typecheck # against pi's published types
+npm install       # prettier and eslint; tin itself needs nothing
+npm test          # policy, tools, the agent loop against a fake model, real subprocesses
+npm run format
+npm run lint
 ```
 
 tinjs is a separate C project with no dependencies of its own; it builds and tests on
 its own terms, described in [`tinjs/README.md`](tinjs/README.md#building).
 
-The interesting logic is deliberately free of pi imports so it can be tested directly:
-`src/paths.ts` (canonicalization and containment), `src/policy.ts` (the gate),
-`src/config.ts` (policy resolution), `src/run.ts` (allowlist and execution),
-`src/net.ts` (the host lists, the questions, fetch and clone).
-`src/index.ts` is only the wiring, and `bin/tin` is a standalone launcher that knows
-nothing about tin beyond the name of one environment variable.
+The layout:
+
+|                                                     |                                                                              |
+| --------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `bin/tin.js`                                        | Flags, then `src/main.js`.                                                   |
+| `src/main.js`                                       | Wires the pieces together for a session.                                     |
+| `src/config.js`, `src/paths.js`, `src/policy.js`    | The config, path containment, the write gate.                                |
+| `src/run.js`, `src/net.js`                          | Running allowed commands; fetch, clone and the host gate.                    |
+| `src/llm.js`                                        | The OpenAI-compatible streaming client.                                      |
+| `src/agent.js`                                      | The loop: request, stream, run tools, repeat. Knows nothing about terminals. |
+| `src/compact.js`, `src/session.js`, `src/prompt.js` | Compaction, transcripts, the system prompt.                                  |
+| `src/tools/`                                        | The nine tools, and the list they are on.                                    |
+| `src/ui/`                                           | The REPL, rendering, the keyboard during a turn, the approval menu.          |
+
+`test/fake-model.js` is a stand-in OpenAI server that replays scripted answers, tool calls
+included, which is how the tests check the gate from the model's side: the model asks to
+write through a symlink out of the workspace, and the test sees the denial it got back and
+the file that was not written.

@@ -2,6 +2,8 @@
 #
 # tin wrapper: ripgrep with its two ways out closed.
 #
+# tin: ripgrep, without --pre and --hostname-bin
+#
 # Link this into your allowlist directory instead of rg itself:
 #
 #     ln -s ~/work/tin/wrappers/rg ~/tinbin/rg

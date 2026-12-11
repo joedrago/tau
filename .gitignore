@@ -1,4 +1,4 @@
 node_modules/
 package-lock.json
-*.tsbuildinfo
 tinjs/build/
+PLAN.md

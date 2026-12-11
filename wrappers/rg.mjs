@@ -2,6 +2,8 @@
 //
 // tin wrapper: ripgrep with its two ways out closed.
 //
+// tin: ripgrep, without --pre and --hostname-bin
+//
 // This is the same policy as `wrappers/rg`, written for Node so that it can run on
 // Windows, where there is no shebang line and no POSIX shell to host the sh version.
 // Link it into your allowlist directory instead of rg itself:
@@ -41,16 +43,16 @@
 // Keep this and `wrappers/rg` in step. They are one policy in two languages, and a rule
 // added to one of them is missing from the other until it is added there too.
 
-import { spawnSync } from "node:child_process";
-import { existsSync, realpathSync } from "node:fs";
-import { pathToFileURL } from "node:url";
+import { spawnSync } from "node:child_process"
+import { existsSync, realpathSync } from "node:fs"
+import { pathToFileURL } from "node:url"
 
-const NAME = "rg (tin wrapper)";
+const NAME = "rg (tin wrapper)"
 
 export class Refused extends Error {}
 
 function refuse(message) {
-	throw new Refused(message);
+    throw new Refused(message)
 }
 
 // --- the real rg ----------------------------------------------------------------
@@ -61,101 +63,101 @@ function refuse(message) {
 // this script again and recurse.
 
 function rgCandidates(env) {
-	if (process.platform === "win32") {
-		return [
-			env.TIN_RG,
-			env.ProgramW6432 && `${env.ProgramW6432}\\ripgrep\\rg.exe`,
-			env.LOCALAPPDATA && `${env.LOCALAPPDATA}\\Programs\\ripgrep\\rg.exe`,
-			"C:\\ProgramData\\chocolatey\\bin\\rg.exe",
-		];
-	}
-	return [env.TIN_RG, "/usr/bin/rg", "/usr/local/bin/rg", "/opt/homebrew/bin/rg", "/bin/rg", "/snap/bin/rg"];
+    if (process.platform === "win32") {
+        return [
+            env.TIN_RG,
+            env.ProgramW6432 && `${env.ProgramW6432}\\ripgrep\\rg.exe`,
+            env.LOCALAPPDATA && `${env.LOCALAPPDATA}\\Programs\\ripgrep\\rg.exe`,
+            "C:\\ProgramData\\chocolatey\\bin\\rg.exe"
+        ]
+    }
+    return [env.TIN_RG, "/usr/bin/rg", "/usr/local/bin/rg", "/opt/homebrew/bin/rg", "/bin/rg", "/snap/bin/rg"]
 }
 
 export function findRg(env = process.env) {
-	const found = rgCandidates(env).find((candidate) => candidate && existsSync(candidate));
-	if (!found) {
-		refuse("no rg binary found. Set TIN_RG, or edit the candidate list in this script.");
-	}
-	return found;
+    const found = rgCandidates(env).find((candidate) => candidate && existsSync(candidate))
+    if (!found) {
+        refuse("no rg binary found. Set TIN_RG, or edit the candidate list in this script.")
+    }
+    return found
 }
 
 // --- policy ---------------------------------------------------------------------
 
 // Long options that hand rg a program to run. "pre" covers --pre-glob as well, since
 // the check below matches on prefixes.
-const DANGEROUS_LONG = ["pre", "hostname-bin"];
+const DANGEROUS_LONG = ["pre", "hostname-bin"]
 
 // Compared in both directions, the way the git wrapper does it. Today's rg parses long
 // flags exactly and rejects an abbreviation outright, so only the first direction can
 // fire — the second is there so that a parser that starts accepting prefixes does not
 // quietly open --pre back up.
 function checkLong(name) {
-	for (const bad of DANGEROUS_LONG) {
-		if (name.startsWith(bad)) {
-			refuse(
-				`--${name} is not allowed: --pre and --hostname-bin hand rg a program of its own to run, and --pre-glob is part of the first one. Running a program is what the allowlist exists to decide.`,
-			);
-		}
-		if (bad.startsWith(name)) {
-			refuse(`--${name} may expand to --${bad}, which hands rg a program of its own to run.`);
-		}
-	}
+    for (const bad of DANGEROUS_LONG) {
+        if (name.startsWith(bad)) {
+            refuse(
+                `--${name} is not allowed: --pre and --hostname-bin hand rg a program of its own to run, and --pre-glob is part of the first one. Running a program is what the allowlist exists to decide.`
+            )
+        }
+        if (bad.startsWith(name)) {
+            refuse(`--${name} may expand to --${bad}, which hands rg a program of its own to run.`)
+        }
+    }
 }
 
 /** Throws Refused if the arguments contain a way out; returns them unchanged if not. */
 export function rgPolicy(argv) {
-	let afterDdash = false;
-	for (const arg of argv) {
-		// Everything after -- is a pattern or a path, never a flag, so it is not
-		// examined. Before that, an argument that merely looks like one of these is
-		// refused rather than reasoned about: if it is really a pattern, put it after --.
-		if (afterDdash) continue;
-		if (arg === "--") {
-			afterDdash = true;
-			continue;
-		}
-		if (arg.startsWith("--")) checkLong(arg.slice(2).split("=")[0]);
-	}
-	return argv;
+    let afterDdash = false
+    for (const arg of argv) {
+        // Everything after -- is a pattern or a path, never a flag, so it is not
+        // examined. Before that, an argument that merely looks like one of these is
+        // refused rather than reasoned about: if it is really a pattern, put it after --.
+        if (afterDdash) continue
+        if (arg === "--") {
+            afterDdash = true
+            continue
+        }
+        if (arg.startsWith("--")) checkLong(arg.slice(2).split("=")[0])
+    }
+    return argv
 }
 
 /** The config file is the other place --pre can come from. */
 export function childEnv(env = process.env) {
-	const copy = { ...env };
-	delete copy.RIPGREP_CONFIG_PATH;
-	return copy;
+    const copy = { ...env }
+    delete copy.RIPGREP_CONFIG_PATH
+    return copy
 }
 
 export function main(argv) {
-	let allowed;
-	let rg;
-	try {
-		allowed = rgPolicy(argv);
-		rg = findRg();
-	} catch (error) {
-		if (!(error instanceof Refused)) throw error;
-		process.stderr.write(`${NAME}: ${error.message}\n`);
-		return 1;
-	}
+    let allowed
+    let rg
+    try {
+        allowed = rgPolicy(argv)
+        rg = findRg()
+    } catch (error) {
+        if (!(error instanceof Refused)) throw error
+        process.stderr.write(`${NAME}: ${error.message}\n`)
+        return 1
+    }
 
-	const result = spawnSync(rg, ["--no-config", ...allowed], {
-		stdio: "inherit",
-		env: childEnv(),
-		shell: false,
-		windowsHide: true,
-	});
-	if (result.error) {
-		process.stderr.write(`${NAME}: could not run ${rg}: ${result.error.message}\n`);
-		return 1;
-	}
-	return result.status ?? 1;
+    const result = spawnSync(rg, ["--no-config", ...allowed], {
+        stdio: "inherit",
+        env: childEnv(),
+        shell: false,
+        windowsHide: true
+    })
+    if (result.error) {
+        process.stderr.write(`${NAME}: could not run ${rg}: ${result.error.message}\n`)
+        return 1
+    }
+    return result.status ?? 1
 }
 
 // Run only when started as a program. Importing this file — the tests do — must not
 // launch rg. argv[1] is the allowlist entry tin spawned, which is a link to this file,
 // so it is resolved before the comparison; import.meta.url already is.
-const entry = process.argv[1];
+const entry = process.argv[1]
 if (entry && existsSync(entry) && import.meta.url === pathToFileURL(realpathSync(entry)).href) {
-	process.exitCode = main(process.argv.slice(2));
+    process.exitCode = main(process.argv.slice(2))
 }

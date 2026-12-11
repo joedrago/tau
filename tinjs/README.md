@@ -213,7 +213,7 @@ resolve means nothing to resolve *from*.
 
 ## Getting results out
 
-stdout is the only channel. A script prints what it worked out, tin's `tin_run`
+stdout is the only channel. A script prints what it worked out, tin's `run`
 hands that back, and anything that needs to land on disk is written by tin's own
 write tool, under the write-root check like every other write.
 
