@@ -241,17 +241,18 @@ If what you wanted from `python` or `node` was a scratch script to chew on some 
 ### Saying what a command is for
 
 The model sees the names in `~/taubin`. A name is often enough — `jq`, `wc` — and often
-not: `lui-web-search` was used for months by a model guessing what its name meant. A
-script can say what it is for in a comment near the top:
+not: a script named `pubdocs` tells the model nothing about what it does or what it
+takes, and a model left guessing will guess. A script can say what it is for in a comment
+near the top:
 
 ```sh
 #!/bin/sh
-# tau: search the web through lui; one argument, the query; prints JSON results
+# tau: rebuild the docs site and publish it; no arguments; prints the published URL
 ```
 
 tau reads the first twenty lines of each entry for a `# tau:` line (or `// tau:` in a
 `.mjs`) and lists the command with it, so the prompt reads
-`lui-web-search — search the web through lui; ...`. Binaries are not read. It is safe to
+`pubdocs — rebuild the docs site and publish it; ...`. Binaries are not read. It is safe to
 put in front of the model for the same reason the allowlist is safe to trust: nothing the
 model does can write into `~/taubin`. This is all tau has in place of skills.
 

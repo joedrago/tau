@@ -105,8 +105,8 @@ const DESCRIPTION = /^\s*(?:#|\/\/)\s*tau:\s*(.+?)\s*$/
  * The one-line description an allowlist entry gives itself, if it has one: a line
  * `# tau: <what this is for>` (or `// tau: ...` in a .mjs) in its first twenty lines.
  *
- * Under pi the model saw a bare list of names, and a script like lui-web-search was
- * used by guessing what its name meant. This is the whole of tau's answer to pi's
+ * Under pi the model saw a bare list of names, and a script was used by guessing what
+ * its name meant. This is the whole of tau's answer to pi's
  * skills: the person who linked a command says what it is for, in the command
  * itself. It is safe to put in front of the model for the same reason the allowlist
  * is safe to trust — nothing the model does can write into binDir.

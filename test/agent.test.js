@@ -248,11 +248,11 @@ test("a session that stopped mid-tool is repaired so it can be sent again", () =
 
 test("the system prompt lists commands with their own descriptions, and taujs when it is linked", () => {
     const fx = fixture()
-    script(fx, "lui-web-search", "#!/bin/sh\n# tau: search the web through lui; one argument, the query\n")
+    script(fx, "pubdocs", "#!/bin/sh\n# tau: rebuild the docs site and publish it; no arguments\n")
     script(fx, "taujs", "#!/bin/sh\n")
     const { tools } = sessionTools({ rgPath: "/usr/bin/rg", netEnabled: true })
     const prompt = buildSystemPrompt({ cwd: fx.workspace, policy: fx.policy, tools, now: new Date("2026-12-11T00:00:00Z") })
-    assert.match(prompt, /- lui-web-search — search the web through lui; one argument, the query/)
+    assert.match(prompt, /- pubdocs — rebuild the docs site and publish it; no arguments/)
     assert.match(prompt, /`taujs` is a JavaScript interpreter/)
     assert.match(prompt, /Current date: 2026-12-11/)
     assert.match(prompt, /- run: Run an allowed command \(no shell\)/)
