@@ -22,7 +22,7 @@ import {
     USER_AGENT
 } from "../src/net.js"
 import { checkWritePath } from "../src/policy.js"
-import { resetCaptureSequence, TinDenied } from "../src/run.js"
+import { resetCaptureSequence, PolicyDenied } from "../src/run.js"
 import { fixture } from "./helpers.js"
 
 const posixOnly = { skip: process.platform === "win32" ? "POSIX only" : false }
@@ -62,7 +62,7 @@ async function rejectsWith(promise, pattern) {
 
 test("only http and https URLs without credentials are accepted", () => {
     for (const bad of ["ftp://example.com/x", "file:///etc/passwd", "ext::sh -c id", "git@github.com:a/b", "/etc/passwd"]) {
-        assert.throws(() => parseTarget(bad), TinDenied, bad)
+        assert.throws(() => parseTarget(bad), PolicyDenied, bad)
     }
     assert.throws(() => parseTarget("https://user:pw@example.com/"), /credentials/)
     assert.throws(() => parseTarget("https://token@example.com/"), /credentials/)
@@ -132,7 +132,7 @@ test("URLs carrying encoded data, credentials or a DNS tunnel look suspicious", 
 test("branch names are held to a strict shape", () => {
     for (const good of ["main", "release/1.2", "v1.2.3", "feature_x-y"]) checkBranch(good)
     for (const bad of ["", "-c", "--upload-pack=x", "../x", "a..b", "/abs", "a/", "x.lock", "a b", "a;b", ".hidden", "a/.b"]) {
-        assert.throws(() => checkBranch(bad), TinDenied, bad)
+        assert.throws(() => checkBranch(bad), PolicyDenied, bad)
     }
 })
 

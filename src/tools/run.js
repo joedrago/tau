@@ -40,7 +40,7 @@ export const run = {
 
     async execute(params, ctx) {
         const args = params.args ?? []
-        // TinDenied carries a message written for the model; it becomes an error
+        // PolicyDenied carries a message written for the model; it becomes an error
         // result, so the model sees the rule and can adapt.
         const command = resolveCommand(params.command, ctx.policy)
         const cwd = resolveWorkingDirectory(params.cwd, ctx.policy, ctx.cwd)

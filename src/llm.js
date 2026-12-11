@@ -1,12 +1,11 @@
 /*
  * The model client: one OpenAI-compatible chat-completions endpoint, streamed.
  *
- * This is the whole of what tau needs from pi's provider layer. Every server tau is
- * pointed at — llama-server, mlx_lm.server, vLLM, anything behind lui — speaks this
- * one protocol, so there is no provider table, no per-vendor thinking format and no
- * model catalog: a name, an endpoint and a context length. Anything a particular
- * server wants beyond that goes in model.extraBody, which is merged into every
- * request as written.
+ * Every server tau is pointed at — llama-server, mlx_lm.server, vLLM, anything behind
+ * lui — speaks this one protocol, so there is no provider table, no per-vendor
+ * thinking format and no model catalog: a name, an endpoint and a context length.
+ * Anything a particular server wants beyond that goes in model.extraBody, which is
+ * merged into every request as written.
  */
 
 /** How many times a request that failed before producing anything is tried again. */

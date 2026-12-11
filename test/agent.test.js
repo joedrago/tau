@@ -256,5 +256,5 @@ test("the system prompt lists commands with their own descriptions, and taujs wh
     assert.match(prompt, /`taujs` is a JavaScript interpreter/)
     assert.match(prompt, /Current date: 2026-12-11/)
     assert.match(prompt, /- run: Run an allowed command \(no shell\)/)
-    assert.ok(!/tin_run|tin_fetch|tin_clone|bash/.test(prompt), "no trace of the old names or a shell")
+    assert.ok(!/bash/.test(prompt), "no shell")
 })

@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises"
 import { applyEdits, applyReplacementsToOriginal, describeReplacements, normalizeToLF, splitBom } from "../edit-match.js"
 import { checkWritePath } from "../policy.js"
-import { TinDenied } from "../run.js"
+import { PolicyDenied } from "../run.js"
 import { writeChecked } from "./write.js"
 
 function isSingleEdit(value) {
@@ -9,7 +9,7 @@ function isSingleEdit(value) {
 }
 
 /**
- * Accept the shapes models send instead of the documented one, as pi does: `edits`
+ * Accept the shapes models send instead of the documented one: `edits`
  * as a JSON string, a single edit object instead of an array of one, or a bare
  * top-level oldText/newText pair.
  */
@@ -80,7 +80,7 @@ export const edit = {
         // Checked before reading, so a denied edit says why it was denied rather than
         // whatever reading the file had to say.
         const gate = checkWritePath(args.path, ctx.policy, ctx.cwd)
-        if (!gate.allow) throw new TinDenied(gate.reason)
+        if (!gate.allow) throw new PolicyDenied(gate.reason)
 
         let raw
         try {

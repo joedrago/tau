@@ -29,7 +29,7 @@ function isRunnable(stats) {
     return process.platform === "win32" || (stats.mode & 0o111) !== 0
 }
 
-export class TinDenied extends Error {}
+export class PolicyDenied extends Error {}
 
 /**
  * Resolve a command name against the allowlist directory.
@@ -39,10 +39,12 @@ export class TinDenied extends Error {}
  */
 export function resolveCommand(name, policy) {
     if (!policy.execEnabled) {
-        throw new TinDenied(`tau: command execution is disabled (${policy.binDir} is missing or writable). Nothing can be run.`)
+        throw new PolicyDenied(
+            `tau: command execution is disabled (${policy.binDir} is missing or writable). Nothing can be run.`
+        )
     }
     if (typeof name !== "string" || !COMMAND_NAME.test(name)) {
-        throw new TinDenied(
+        throw new PolicyDenied(
             `tau: "${name}" is not a valid command name. Give a bare name that is linked in ${policy.binDir}, not a path.`
         )
     }
@@ -51,22 +53,24 @@ export function resolveCommand(name, policy) {
     try {
         lstatSync(link)
     } catch {
-        throw new TinDenied(`tau: "${name}" is not an allowed command. Allowed: ${listCommands(policy).join(", ") || "(none)"}.`)
+        throw new PolicyDenied(
+            `tau: "${name}" is not an allowed command. Allowed: ${listCommands(policy).join(", ") || "(none)"}.`
+        )
     }
 
     let target
     try {
         target = realpathSync(link)
     } catch {
-        throw new TinDenied(`tau: "${name}" is a broken link in ${policy.binDir}.`)
+        throw new PolicyDenied(`tau: "${name}" is a broken link in ${policy.binDir}.`)
     }
 
     const stats = statSync(target)
     if (!stats.isFile()) {
-        throw new TinDenied(`tau: "${name}" does not resolve to a file.`)
+        throw new PolicyDenied(`tau: "${name}" does not resolve to a file.`)
     }
     if (!isRunnable(stats)) {
-        throw new TinDenied(`tau: "${name}" resolves to ${target}, which is not executable.`)
+        throw new PolicyDenied(`tau: "${name}" resolves to ${target}, which is not executable.`)
     }
 
     return { name, link, target }
@@ -105,9 +109,8 @@ const DESCRIPTION = /^\s*(?:#|\/\/)\s*tau:\s*(.+?)\s*$/
  * The one-line description an allowlist entry gives itself, if it has one: a line
  * `# tau: <what this is for>` (or `// tau: ...` in a .mjs) in its first twenty lines.
  *
- * Under pi the model saw a bare list of names, and a script was used by guessing what
- * its name meant. This is the whole of tau's answer to pi's
- * skills: the person who linked a command says what it is for, in the command
+ * Without one the model sees a bare name and has to guess what the command is for.
+ * With one, the person who linked the command says what it is for, in the command
  * itself. It is safe to put in front of the model for the same reason the allowlist
  * is safe to trust — nothing the model does can write into binDir.
  */
@@ -186,7 +189,7 @@ export function resolveWorkingDirectory(requested, policy, cwd) {
     if (requested === undefined || requested === "") return cwd
     const resolved = canonicalize(requested, cwd)
     if (!policy.writeRoots.some((root) => isInside(root, resolved))) {
-        throw new TinDenied(`tau: cwd ${resolved} is outside the writable roots (${policy.writeRoots.join(", ") || "none"}).`)
+        throw new PolicyDenied(`tau: cwd ${resolved} is outside the writable roots (${policy.writeRoots.join(", ") || "none"}).`)
     }
     return resolved
 }
@@ -468,7 +471,7 @@ export function nextCaptureEntry(policy, label) {
         mkdirSync(policy.captureDir, { mode: 0o700 })
     } catch (error) {
         if (error.code !== "EEXIST") {
-            throw new TinDenied(`tau: cannot create the capture directory ${policy.captureDir}: ${error.message}`)
+            throw new PolicyDenied(`tau: cannot create the capture directory ${policy.captureDir}: ${error.message}`)
         }
     }
     captureSequence += 1

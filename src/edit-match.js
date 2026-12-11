@@ -1,6 +1,5 @@
 /*
- * How `edit` finds the text it was asked to replace. Ported from pi's edit-diff, so
- * the model's edits land the same way they did there: an exact match first, then a
+ * How `edit` finds the text it was asked to replace: an exact match first, then a
  * forgiving one that ignores trailing whitespace and treats curly quotes, Unicode
  * dashes and odd spaces as their ASCII selves. Each oldText must be unique, edits
  * may not overlap, and every edit is matched against the original file rather than

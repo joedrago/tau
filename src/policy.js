@@ -5,10 +5,8 @@ import { canonicalize, expandTilde, isInside, segmentsWithin } from "./paths.js"
 /*
  * The write gate, and the words tau uses to describe its policy.
  *
- * There is no tool gate here any more. Under pi this module decided which of pi's
- * tools the model could call, and denied anything it did not recognise; now that tau
- * is the harness, the tools that exist are exactly the ones in src/tools/, so there
- * is nothing to allow or deny by name.
+ * There is no tool gate: the tools that exist are exactly the ones in src/tools/, so
+ * there is nothing to allow or deny by name.
  */
 
 const allow = { allow: true }
@@ -25,9 +23,8 @@ function formatRoots(roots) {
  * `input` is canonicalized first, so symlinks and `..` are already resolved by the
  * time containment is checked. A leading `~` is your home, exactly as it is for the
  * reading tools, and the write tools act on `target` itself: the path that was
- * judged is the path that is written. Under pi those were two different functions,
- * and `~/.bashrc` was judged as `<cwd>/~/.bashrc` — inside the workspace — while
- * pi's write tool expanded it to your real home.
+ * judged is the path that is written, so the gate and the write cannot disagree
+ * about what a path like `~/.bashrc` means.
  */
 export function checkWritePath(input, policy, cwd) {
     if (typeof input !== "string" || input.trim() === "") {

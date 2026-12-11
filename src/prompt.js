@@ -15,9 +15,8 @@ const CONTEXT_FILES = ["AGENTS.md", "CLAUDE.md"]
  * AGENTS.md or CLAUDE.md in each directory from the filesystem root down to the
  * working directory, so the nearest file is read last and wins on conflicts.
  *
- * These are read every session from places the model may be able to write, which is
- * the same arrangement pi had: a file the model writes into the workspace today is
- * in its prompt tomorrow. That is a reason to read a diff that touches AGENTS.md, not
+ * These are read every session from places the model may be able to write: a file
+ * the model writes into the workspace today is in its prompt tomorrow. That is a reason to read a diff that touches AGENTS.md, not
  * something tau can decide for you.
  */
 export function loadContextFiles(cwd, tauDir) {

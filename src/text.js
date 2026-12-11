@@ -2,8 +2,7 @@
  * Small text helpers shared by the tools: the output limits, and how sizes are said.
  */
 
-// What one tool result may put into the conversation. The same numbers pi uses, so
-// a model that learned their shape there finds the same shape here.
+// What one tool result may put into the conversation.
 export const MAX_LINES = 2000
 export const MAX_BYTES = 50 * 1024
 

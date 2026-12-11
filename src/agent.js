@@ -1,7 +1,7 @@
 import { ArgumentError, checkArguments } from "./args.js"
 import { compact, estimateTokens, reserveTokens } from "./compact.js"
 import { ModelError, streamChat } from "./llm.js"
-import { TinDenied } from "./run.js"
+import { PolicyDenied } from "./run.js"
 
 /*
  * The agent loop: send the conversation, stream the answer, run the tools it asks
@@ -251,10 +251,10 @@ export class Agent {
         } catch (error) {
             const content = signal?.aborted
                 ? "(cancelled by the user while it was running)"
-                : error instanceof TinDenied
+                : error instanceof PolicyDenied
                   ? error.message
                   : `Error: ${error.message}`
-            this.emit({ type: "tool_end", name: call.name, ok: false, denied: error instanceof TinDenied, content })
+            this.emit({ type: "tool_end", name: call.name, ok: false, denied: error instanceof PolicyDenied, content })
             return content
         }
     }

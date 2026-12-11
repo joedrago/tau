@@ -27,12 +27,10 @@
 //   --hostname-bin COMMAND runs COMMAND to find the hostname, for hyperlinks
 //
 // A third route is not a flag at all: rg reads a config file named by
-// RIPGREP_CONFIG_PATH and takes flags — including --pre — out of it. tau used to build
-// its children an environment from scratch, which closed this by accident; it now passes
-// yours through, so the variable does arrive. This wrapper never relied on that either
-// way, on the grounds that being correct only because of something another file does is a
-// wrapper that breaks quietly. --no-config is passed on every call, and the variable is
-// stripped below.
+// RIPGREP_CONFIG_PATH and takes flags — including --pre — out of it. tau passes
+// your environment through, so the variable does arrive, and this wrapper does not count
+// on anything upstream to filter it: --no-config is passed on every call, and the
+// variable is stripped below.
 //
 // -z/--search-zip is left alone deliberately. It runs a decompressor it finds on PATH,
 // picked from the file's extension rather than from anything in the arguments — so the

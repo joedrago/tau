@@ -6,7 +6,7 @@ import { Transform } from "node:stream"
 import { pipeline } from "node:stream/promises"
 import zlib from "node:zlib"
 
-import { describeBytes, execCommand, nextCaptureEntry, TinDenied } from "./run.js"
+import { describeBytes, execCommand, nextCaptureEntry, PolicyDenied } from "./run.js"
 
 export const FETCH = "fetch"
 export const CLONE = "clone"
@@ -42,13 +42,15 @@ export function parseTarget(input) {
     try {
         url = new URL(String(input).trim())
     } catch {
-        throw new TinDenied(`tau: "${input}" is not a valid absolute URL.`)
+        throw new PolicyDenied(`tau: "${input}" is not a valid absolute URL.`)
     }
     if (url.protocol !== "https:" && url.protocol !== "http:") {
-        throw new TinDenied(`tau: only http and https URLs are allowed, not ${url.protocol}`)
+        throw new PolicyDenied(`tau: only http and https URLs are allowed, not ${url.protocol}`)
     }
     if (url.username !== "" || url.password !== "") {
-        throw new TinDenied("tau: URLs with a user name or password in them are refused — tau sends no credentials of any kind.")
+        throw new PolicyDenied(
+            "tau: URLs with a user name or password in them are refused — tau sends no credentials of any kind."
+        )
     }
     url.hash = ""
 
@@ -307,7 +309,7 @@ export class NetGate {
             case "dismissed":
                 return -1
             case "timeout":
-                throw new TinDenied(
+                throw new PolicyDenied(
                     `tau: ${what} needs the user's approval, and nobody answered within ` +
                         `${Math.round(this.policy.askTimeoutMs / 1000)}s, so it did not happen. This is not a ` +
                         `refusal — the user has most likely stepped away. Do not retry it now: carry on with ` +
@@ -315,33 +317,33 @@ export class NetGate {
                         `on their approval.`
                 )
             case "unavailable":
-                throw new TinDenied(
+                throw new PolicyDenied(
                     `tau: ${what} needs the user's approval, and this session has no interactive UI to ask ` +
                         `in, so it did not happen. Hosts listed in net.allowHosts in config.json are reached ` +
                         `without asking.`
                 )
             case "aborted":
-                throw new TinDenied(`tau: ${what} was cancelled.`)
+                throw new PolicyDenied(`tau: ${what} was cancelled.`)
         }
     }
 }
 
 function declined(what) {
-    return new TinDenied(
+    return new PolicyDenied(
         `tau: the user declined ${what}. That is their decision for the rest of this session: do not ` +
             `retry it, and do not try to reach the same thing another way.`
     )
 }
 
 function declinedEarlier(what) {
-    return new TinDenied(
+    return new PolicyDenied(
         `tau: the user already declined ${what} earlier in this session. Do not retry it, and do not ` +
             `try to reach the same thing another way.`
     )
 }
 
 function blocked(what) {
-    return new TinDenied(
+    return new PolicyDenied(
         `tau: ${what} is denied — the host is on the user's net.denyHosts list. Do not retry it, and do ` +
             `not try to reach the same thing another way.`
     )
@@ -559,7 +561,7 @@ export function checkBranch(branch) {
         branch.includes("//") ||
         branch.includes("/.")
     if (bad) {
-        throw new TinDenied(
+        throw new PolicyDenied(
             `tau: "${branch}" is not a branch name clone accepts: letters, digits, ".", "_", "-" and "/", ` +
                 `not starting with "-", "." or "/".`
         )

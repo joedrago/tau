@@ -99,9 +99,8 @@ test("write is refused outside the roots, through a symlink, in a protected segm
 })
 
 test("~ in a write means your home, exactly as it does for reads", async () => {
-    // Under pi the gate judged `~/x` as `<cwd>/~/x`, inside the workspace, while pi's
-    // own write tool expanded it to the real home. The gate and the write are one
-    // function now, and `~` means the same thing to both.
+    // The gate and the write are one function, so `~` means the same thing to both:
+    // the real home, which is outside the writable roots.
     const fx = fixture()
     await assert.rejects(call(write, fx, { path: "~/.bashrc", content: "x" }), /outside the writable roots/)
 })

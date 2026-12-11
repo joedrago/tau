@@ -13,7 +13,7 @@ import {
     resetCaptureSequence,
     resolveCommand,
     resolveWorkingDirectory,
-    TinDenied
+    PolicyDenied
 } from "../src/run.js"
 import { checkWritePath } from "../src/policy.js"
 import { dataFile, fixture, link, script } from "./helpers.js"
@@ -33,7 +33,7 @@ test("only names linked into the command directory resolve", () => {
     // The target is fully canonical: /bin/echo is itself a symlink on many systems.
     assert.equal(resolved.target, realpathSync(ECHO))
 
-    assert.throws(() => resolveCommand("cat", fx.policy), TinDenied)
+    assert.throws(() => resolveCommand("cat", fx.policy), PolicyDenied)
 })
 
 test("command names cannot be paths", () => {
@@ -42,7 +42,7 @@ test("command names cannot be paths", () => {
     link(fx, "echo", ECHO)
 
     for (const name of ["/bin/sh", "../../bin/sh", "sub/echo", "..", ".", "", "echo;sh"]) {
-        assert.throws(() => resolveCommand(name, fx.policy), TinDenied, name)
+        assert.throws(() => resolveCommand(name, fx.policy), PolicyDenied, name)
     }
 })
 
@@ -51,12 +51,12 @@ test("broken links and non-executables are refused", () => {
     link(fx, "ghost", path.join(fx.outside, "does-not-exist"))
     dataFile(fx, "notes", "just data\n")
 
-    assert.throws(() => resolveCommand("ghost", fx.policy), TinDenied)
+    assert.throws(() => resolveCommand("ghost", fx.policy), PolicyDenied)
     // Windows has no executable bit, so being linked in is the whole decision there.
     if (process.platform === "win32") {
         assert.equal(resolveCommand("notes", fx.policy).name, "notes")
     } else {
-        assert.throws(() => resolveCommand("notes", fx.policy), TinDenied)
+        assert.throws(() => resolveCommand("notes", fx.policy), PolicyDenied)
     }
 })
 
@@ -72,7 +72,7 @@ test("execution is disabled when the command directory is writable", () => {
     const fx = fixture({ writeRoots: ["~"] })
     assert.equal(fx.policy.execEnabled, false)
     assert.deepEqual(listCommands(fx.policy), [])
-    assert.throws(() => resolveCommand("echo", fx.policy), TinDenied)
+    assert.throws(() => resolveCommand("echo", fx.policy), PolicyDenied)
 })
 
 test("the child inherits the environment untouched, PATH included", () => {
@@ -122,8 +122,8 @@ test("the working directory must stay inside a write root", () => {
     const fx = fixture()
     assert.equal(resolveWorkingDirectory(undefined, fx.policy, fx.workspace), fx.workspace)
     assert.equal(resolveWorkingDirectory("sub", fx.policy, fx.workspace), path.join(fx.workspace, "sub"))
-    assert.throws(() => resolveWorkingDirectory("/etc", fx.policy, fx.workspace), TinDenied)
-    assert.throws(() => resolveWorkingDirectory("escape", fx.policy, fx.workspace), TinDenied)
+    assert.throws(() => resolveWorkingDirectory("/etc", fx.policy, fx.workspace), PolicyDenied)
+    assert.throws(() => resolveWorkingDirectory("escape", fx.policy, fx.workspace), PolicyDenied)
 })
 
 test("arguments reach the process verbatim, with no shell interpretation", async () => {
@@ -315,9 +315,8 @@ test("output past the byte limit is truncated and flagged", async () => {
 
 test("a command that outlives its timeout is killed", async () => {
     const fx = fixture()
-    // sleep is found on the inherited PATH now; it stays linked so that the run is the
-    // same process tree it always was, and so the test still means something under
-    // inheritEnv false.
+    // sleep would be found on the inherited PATH, but it is linked anyway so the test
+    // means the same thing under inheritEnv false.
     const sleep = ["/bin/sleep", "/usr/bin/sleep"].find((candidate) => existsSync(candidate))
     assert.ok(sleep, "no sleep binary to link")
     link(fx, "sleep", sleep)

@@ -1,10 +1,9 @@
 /*
  * Putting a question to the person at the keyboard: the network approval menu.
  *
- * Under pi this went through pi's select box, whose answer was the same `undefined`
- * for Esc and for running out of time, and tau had to guess which from the clock.
- * Here tau owns the countdown, so it knows: a number is a choice, Esc is "no", the
- * clock running out is "nobody there", and stopping the turn is neither.
+ * tau owns the countdown, so every way a question can end is told apart: a number is
+ * a choice, Esc is "no", the clock running out is "nobody there", and stopping the
+ * turn is neither.
  */
 
 /**

@@ -76,11 +76,11 @@ check_err "memory limit"         1 "memory"  "$TAUJS" --memory 16 -e 'const a = 
 # Reading works; writing does not exist to be tried.
 check "read a fixture"  0 "4" "$TAUJS" -e 'print(JSON.parse(read(args[0])).length)' "$HERE/fixtures/people.json"
 
-# stdin is not a channel any more: tau closes it, so a binding for it could only
+# stdin is not a channel: tau closes it, so a binding for it could only
 # ever hand back an empty string. Nothing should be listening on it.
 check "no readStdin" 0 "undefined" "$TAUJS" -e 'print(typeof readStdin)'
 
-# lines() is the reason read() no longer has to be the only way in. What a script
+# lines() walks a file without holding it, which read() cannot. What a script
 # cannot check about itself is that the walk is genuinely incremental, so this
 # builds a file much larger than a memory limit and then does both under it: the
 # walk finishes, and slurping the same file dies. If lines() ever starts holding

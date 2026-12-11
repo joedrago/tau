@@ -77,9 +77,8 @@ test("tau's own directory, config and command directory are never writable", () 
 })
 
 test("tau's own source is writable when it is where you are working", () => {
-    // tau used to protect its own directory unconditionally. It no longer does, and
-    // does not need to: the write roots already answer the question, and a session
-    // pointed at this repository is one that means to edit it.
+    // No special case protects tau's own source: the write roots already answer the
+    // question, and a session pointed at this repository is one that means to edit it.
     const fx = fixture()
     assert.deepEqual(fx.policy.denyPaths, [fx.tauDir, fx.policy.configPath, fx.binDir, fx.policy.captureDir])
     assert.equal(checkWritePath(path.join(fx.workspace, "src", "policy.js"), fx.policy, fx.workspace).allow, true)
@@ -162,7 +161,7 @@ test("the taujs blurb states what is not there, so the model does not go looking
     assert.ok(!blurb.includes("readStdin"))
 })
 
-test("the taujs blurb does not describe limits taujs no longer imposes", () => {
+test("the taujs blurb does not describe limits taujs does not impose", () => {
     // The memory and time caps are off by default; a model told about a 60s budget
     // would size its work to a bound that is not there.
     const blurb = describeTaujs(["taujs"]).join("\n")

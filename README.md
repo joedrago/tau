@@ -1,7 +1,5 @@
 # tau
 
-**A small coding agent for local models, with the lid on.**
-
 tau talks to one OpenAI-compatible endpoint — llama-server, mlx_lm, anything behind
 [lui](https://github.com/joedrago/lui) — and gives the model a short, fixed list of tools,
 so you can point it at a directory and walk away.

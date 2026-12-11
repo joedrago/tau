@@ -4,8 +4,7 @@ import { summaryMessage, summaryText } from "./session.js"
 /*
  * Compaction: when the conversation nears the model's context length, everything
  * but the most recent stretch is replaced with a structured summary the model wrote
- * itself. The prompts are pi's, which have been tuned for exactly this; the
- * mechanics are simpler, since tau's history is a plain list.
+ * itself.
  */
 
 const SYSTEM = `You are a context summarization assistant. Your task is to read a conversation between a user and an AI coding assistant, then produce a structured summary following the exact format specified.
@@ -73,7 +72,7 @@ export function estimateTokens(messages) {
 
 /**
  * How much room to leave free before compacting: the model's answer has to fit too.
- * pi's 16k, or a quarter of a small context, and never less than the answer cap.
+ * 16k, or a quarter of a small context, and never less than the answer cap.
  */
 export function reserveTokens(model) {
     return Math.max(model.maxTokens ?? 0, Math.min(16_384, Math.floor(model.contextLength / 4)))

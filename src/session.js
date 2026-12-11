@@ -21,7 +21,7 @@ import path from "node:path"
 
 const VERSION = 1
 
-/** The directory a working directory's sessions live in, named the way pi named them. */
+/** The directory a working directory's sessions live in: its path, flattened into one name. */
 export function sessionDir(tauDir, cwd) {
     const flat = path
         .resolve(cwd)
