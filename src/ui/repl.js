@@ -146,7 +146,7 @@ export class Repl {
                 return undefined
             }
             case "/edit": {
-                const text = this.editor()
+                const text = await this.keyboard.lend(() => this.editor())
                 if (text === undefined) return undefined
                 if (text.trim() === "") {
                     t.line(t.style("dim")("tau: nothing written, nothing sent"))

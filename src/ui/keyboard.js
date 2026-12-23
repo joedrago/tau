@@ -1,10 +1,10 @@
 import { StringDecoder } from "node:string_decoder"
 
 /*
- * The keyboard while tau is working.
+ * The keyboard: the one reader of stdin, and what keys do while tau is working.
  *
- * readline owns the keyboard at the prompt. While the model works, tau reads raw
- * input itself, because readline's key decoder holds a lone Esc back until another
+ * At the prompt, input is passed on to readline. While the model works, tau decodes
+ * it itself, because readline's key decoder holds a lone Esc back until another
  * key arrives — and Esc is the key that has to work instantly. What it listens for:
  *
  *   Esc        stop the turn; anything queued is then sent
@@ -24,9 +24,15 @@ const DOUBLE_PRESS_MS = 1500
 const PASTE_START = "\x1b[200~"
 const PASTE_END = "\x1b[201~"
 
+/** Whether input is the Esc key alone. Presses in quick succession arrive together. */
+export function isEscape(data) {
+    // eslint-disable-next-line no-control-regex
+    return /^\x1b+$/.test(data)
+}
+
 // An arrow key and the like: CSI, SS3, or Alt with a key.
 // eslint-disable-next-line no-control-regex
-const SEQUENCE = /^\x1b(?:\[[0-?]*[ -/]*[@-~]|O.|[^])/
+const SEQUENCE = /^\x1b+(?:\[[0-?]*[ -/]*[@-~]|O.|[^])/
 
 /** Whether a message is for tau rather than the model. */
 export function isCommand(text) {
@@ -36,7 +42,10 @@ export function isCommand(text) {
 export class Keyboard {
     constructor(stdin = process.stdin) {
         this.stdin = stdin
+        this.reading = false
         this.active = false
+        this.sink = undefined
+        this.held = ""
         this.draft = ""
         this.queued = []
         this.modalHandler = undefined
@@ -45,31 +54,79 @@ export class Keyboard {
         this.pasting = false
         this.partial = ""
         this.decoder = new StringDecoder("utf8")
-        this.onData = (data) => this.handle(this.decoder.write(data))
+        this.onData = (data) => {
+            const text = this.decoder.write(data)
+            if (this.sink) this.sink(text)
+            else this.held += text
+        }
     }
 
     /**
-     * Take the keyboard. `onAbort` stops the work, `onQuit` leaves tau, and `onChange`
+     * Start reading. The terminal stays in raw mode from here to close(): on Windows,
+     * leaving raw mode with a read pending restarts it as a read of a whole line,
+     * which swallows every key, Esc included, until the next Enter.
+     */
+    open() {
+        if (!this.stdin.isTTY || this.reading) return
+        this.reading = true
+        this.stdin.setRawMode(true)
+        this.stdin.on("data", this.onData)
+        this.stdin.resume()
+    }
+
+    /** Stop reading, and leave the terminal as it was found. */
+    close() {
+        if (!this.reading) return
+        this.reading = false
+        this.stdin.off("data", this.onData)
+        this.stdin.pause()
+        this.stdin.setRawMode(false)
+    }
+
+    /** Let another program have the terminal while `work` runs. */
+    async lend(work) {
+        this.stdin.pause()
+        // The pending read is only stopped a tick after pause().
+        await new Promise((resolve) => setImmediate(resolve))
+        this.close()
+        try {
+            return work()
+        } finally {
+            this.open()
+        }
+    }
+
+    /**
+     * Send input to `sink` until the returned function is called. What arrives while
+     * nobody is listening is kept for whoever is next.
+     */
+    attach(sink) {
+        this.sink = sink
+        const held = this.held
+        this.held = ""
+        if (held !== "") sink(held)
+        return () => {
+            if (this.sink === sink) this.sink = undefined
+        }
+    }
+
+    /**
+     * Listen for a turn. `onAbort` stops the work, `onQuit` leaves tau, and `onChange`
      * is called when the draft or the queue changes.
      */
     start({ onAbort, onQuit, onChange }) {
         this.onAbort = onAbort
         this.onQuit = onQuit
         this.onChange = onChange
-        if (!this.stdin.isTTY) return
         this.active = true
-        this.stdin.setRawMode(true)
-        this.stdin.on("data", this.onData)
-        this.stdin.resume()
+        this.detach = this.attach((data) => this.handle(data))
     }
 
-    /** Give the keyboard back. */
+    /** Stop listening. */
     stop() {
         if (!this.active) return
-        this.stdin.off("data", this.onData)
-        this.stdin.setRawMode(false)
-        this.stdin.pause()
         this.active = false
+        this.detach()
         this.pasting = false
         this.partial = ""
     }
@@ -145,7 +202,7 @@ export class Keyboard {
             }
             const ch = rest[0]
             if (ch === "\x1b") {
-                const sequence = SEQUENCE.exec(rest)?.[0]
+                const sequence = isEscape(rest) ? undefined : SEQUENCE.exec(rest)?.[0]
                 if (sequence === undefined) {
                     this.onAbort?.()
                     return

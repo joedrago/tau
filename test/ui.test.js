@@ -53,11 +53,20 @@ class Screen {
 }
 
 function keys() {
-    const stdin = Object.assign(new EventEmitter(), { isTTY: true, setRawMode() {}, resume() {}, pause() {} })
+    const stdin = Object.assign(new EventEmitter(), {
+        isTTY: true,
+        modes: [],
+        setRawMode(on) {
+            this.modes.push(on)
+        },
+        resume() {},
+        pause() {}
+    })
     const keyboard = new Keyboard(stdin)
+    keyboard.open()
     const calls = { aborts: 0, quits: 0 }
     keyboard.start({ onAbort: () => calls.aborts++, onQuit: () => calls.quits++ })
-    return { keyboard, calls, press: (text) => stdin.emit("data", Buffer.from(text)) }
+    return { keyboard, calls, stdin, press: (text) => stdin.emit("data", Buffer.from(text)) }
 }
 
 const EVENTS = [
@@ -185,6 +194,29 @@ test("a paste is one draft, newlines and all, even with its end marker split", (
     assert.equal(calls.aborts, 0)
     press("\x1b")
     assert.equal(calls.aborts, 1)
+})
+
+test("Esc pressed twice in one read still stops the turn, and Alt with an arrow does not", () => {
+    const { calls, keyboard, press } = keys()
+    press("\x1b\x1b")
+    assert.equal(calls.aborts, 1)
+    press("\x1b\x1b[C")
+    assert.equal(calls.aborts, 1)
+    assert.equal(keyboard.draft, "")
+})
+
+test("raw mode is held from open to close, and keys between turns are not lost", () => {
+    const { keyboard, stdin, press } = keys()
+    keyboard.stop()
+    press("early")
+    let got = ""
+    keyboard.attach((data) => (got += data))()
+    assert.equal(got, "early")
+    keyboard.start({})
+    keyboard.stop()
+    assert.deepEqual(stdin.modes, [true])
+    keyboard.close()
+    assert.deepEqual(stdin.modes, [true, false])
 })
 
 test("a queued command is kept from the model, and so is what follows it", () => {

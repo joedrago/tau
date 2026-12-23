@@ -1,6 +1,7 @@
 import { appendFileSync, mkdirSync, readFileSync } from "node:fs"
 import path from "node:path"
 import readline from "node:readline"
+import { PassThrough } from "node:stream"
 import { USER_STYLE } from "./term.js"
 
 /*
@@ -23,8 +24,9 @@ const HISTORY_SIZE = 500
 const DOUBLE_PRESS_MS = 1500
 
 export class Input {
-    constructor({ term, historyFile }) {
+    constructor({ term, keyboard, historyFile }) {
         this.term = term
+        this.keyboard = keyboard
         this.historyFile = historyFile
         this.history = loadHistory(historyFile)
         this.lastCtrlC = 0
@@ -41,8 +43,10 @@ export class Input {
             const reset = color && "\x1b[0m"
             const prompt = `${color}› `
             const more = `${color}… `
+            // Not stdin itself, which readline would take in and out of raw mode.
+            const stream = new PassThrough()
             const rl = readline.createInterface({
-                input: process.stdin,
+                input: stream,
                 output: process.stdout,
                 terminal: true,
                 history: this.history,
@@ -58,13 +62,15 @@ export class Input {
                 if (key?.name === "paste-start") pasting = true
                 else if (key?.name === "paste-end") pasting = false
             }
-            process.stdin.on("keypress", onKeypress)
+            stream.on("keypress", onKeypress)
+            const detach = this.keyboard.attach((data) => stream.write(data))
             process.stdout.write("\x1b[?2004h")
 
             const finish = (value) => {
                 if (done) return
                 done = true
-                process.stdin.off("keypress", onKeypress)
+                detach()
+                stream.off("keypress", onKeypress)
                 process.stdout.write(`${reset}\x1b[?2004l`)
                 this.history = rl.history
                 rl.close()

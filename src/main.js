@@ -142,7 +142,7 @@ export async function main({ extraWriteRoots = [], resume, continueLast, print, 
     }
 
     const keyboard = new Keyboard()
-    const input = new Input({ term, historyFile: path.join(tauDir, "history") })
+    const input = new Input({ term, keyboard, historyFile: path.join(tauDir, "history") })
     const setSearch = (enabled) => {
         const changed = saveSearchEnabled(configPath, enabled)
         policy.search.enabled = enabled
@@ -150,7 +150,10 @@ export async function main({ extraWriteRoots = [], resume, continueLast, print, 
         return changed
     }
     const repl = new Repl({ agent, term, renderer, keyboard, input, policy, model, gate, tauDir, cwd, options, setSearch })
-    process.once("exit", () => term.stopLive())
+    process.once("exit", () => {
+        term.stopLive()
+        keyboard.close()
+    })
     agent.takeQueued = () => keyboard.takeMessages()
     agent.ask = makeAsk({
         term,
@@ -160,7 +163,12 @@ export async function main({ extraWriteRoots = [], resume, continueLast, print, 
     })
 
     repl.banner({ warnings, resumed: messages.length > 0 ? messages.length : undefined })
-    await repl.run()
+    keyboard.open()
+    try {
+        await repl.run()
+    } finally {
+        keyboard.close()
+    }
     return 0
 }
 

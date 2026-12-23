@@ -1,3 +1,5 @@
+import { isEscape } from "./keyboard.js"
+
 /*
  * Putting a question to the person at the keyboard: the network approval menu.
  *
@@ -73,7 +75,7 @@ export function makeAsk({ term, keyboard, timeoutMs, onAbort }) {
                 }
                 // An Esc pressed as the question appeared was meant for the turn.
                 if (now - opened < QUIET_MS) return false
-                if (data === "\x1b") {
+                if (isEscape(data)) {
                     finish({ kind: "dismissed" }, "denied")
                     return true
                 }
