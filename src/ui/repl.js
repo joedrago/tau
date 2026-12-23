@@ -7,6 +7,7 @@ import { describeWriteRoots } from "../policy.js"
 import { describeCommands } from "../prompt.js"
 import { openInBrowser, writeSetupPage } from "../search.js"
 import { Session } from "../session.js"
+import { isCommand } from "./keyboard.js"
 import { formatTokens } from "./term.js"
 
 /*
@@ -42,7 +43,6 @@ export class Repl {
         this.cwd = cwd
         this.options = options
         this.setSearch = setSearch
-        this.queue = []
         this.controller = undefined
     }
 
@@ -61,58 +61,58 @@ export class Repl {
     }
 
     async run() {
-        let prefill = ""
         for (;;) {
-            let text
-            this.term.gap()
-            if (this.queue.length > 0) {
-                text = this.queue.shift()
-                this.term.line(`${this.term.style("cyan")("›")} ${text}`)
+            let text = this.keyboard.takeMessages() ?? this.keyboard.queued.shift()
+            if (text !== undefined) {
+                this.renderer.handle({ type: "user_message", text })
             } else {
-                text = await this.input.read({ prompt: `${this.term.style("cyan", "bold")("›")} `, prefill })
+                this.term.gap()
+                text = await this.input.read({ prefill: this.keyboard.takeDraft() })
                 this.term.afterInput()
-                prefill = ""
             }
             if (text === null) break
             if (text.trim() === "") continue
 
-            if (text.trim().startsWith("/")) {
-                const result = await this.command(text.trim())
-                if (result === "exit") break
-                if (typeof result === "string") prefill = result
+            if (isCommand(text)) {
+                if ((await this.command(text.trim())) === "exit") break
                 continue
             }
-            prefill = await this.turn(text)
+            await this.busy((signal) => this.agent.prompt(text, signal))
         }
         this.goodbye()
     }
 
-    /** Run one turn with the keyboard watching for Esc. Returns the type-ahead. */
-    async turn(text) {
+    /** Do some work with the live area up and the keyboard watching for Esc. */
+    async busy(work) {
         const controller = new AbortController()
+        const stop = () => controller.abort(new Error("stopped by the user"))
+        const release = () => {
+            this.keyboard.stop()
+            this.term.stopLive()
+        }
+        const showDraft = () => this.term.setDraft(this.keyboard.draft, this.keyboard.queued.length)
         this.controller = controller
+        showDraft()
+        this.term.startLive()
         this.keyboard.start({
-            onAbort: () => controller.abort(new Error("stopped by the user")),
+            onAbort: stop,
             onQuit: () => {
-                controller.abort(new Error("stopped by the user"))
-                this.keyboard.stop()
+                stop()
+                release()
                 this.goodbye()
                 process.exit(130)
             },
-            onQueued: (queued) => this.term.line(this.term.style("dim")(`(queued: ${queued.split("\n")[0]})`))
+            onChange: showDraft
         })
         try {
-            await this.agent.prompt(text, controller.signal)
+            await work(controller.signal)
         } finally {
             this.controller = undefined
-            const { typeahead, queued } = this.keyboard.stop()
-            this.queue.push(...queued)
-            this.lastTypeahead = typeahead
+            release()
         }
-        return this.lastTypeahead
     }
 
-    /** Handle a slash command. Returns "exit", text to prefill the prompt with, or nothing. */
+    /** Handle a slash command. Returns "exit" to leave, or nothing. */
     async command(line) {
         const [name, ...rest] = line.split(/\s+/)
         const t = this.term
@@ -138,14 +138,10 @@ export class Repl {
                 this.searchCommand(rest[0])
                 return undefined
             case "/compact": {
-                const controller = new AbortController()
-                this.keyboard.start({ onAbort: () => controller.abort(new Error("stopped")), onQuit: () => controller.abort() })
                 try {
-                    await this.agent.compact(controller.signal)
+                    await this.busy((signal) => this.agent.compact(signal))
                 } catch (error) {
                     t.line(t.style("red")(`✗ compaction failed: ${error.message}`))
-                } finally {
-                    this.keyboard.stop()
                 }
                 return undefined
             }
@@ -156,7 +152,7 @@ export class Repl {
                     t.line(t.style("dim")("tau: nothing written, nothing sent"))
                     return undefined
                 }
-                this.queue.push(text)
+                this.keyboard.queued.unshift(text)
                 return undefined
             }
             default:

@@ -111,10 +111,21 @@ longer.
 
 While the model works:
 
-- **Esc** stops the turn. A command that is running is killed, with everything it started.
+- **Typing** shows up in a small area under the output, along with what tau is doing. What
+  you have not sent yet comes back at the prompt when the turn ends.
+- **Enter** queues what you typed. The model gets it as soon as the tool calls it is making
+  are done, or when the turn ends if there are none. A queued `/command` waits for the turn
+  to end, and so does anything queued after it.
+- **Up**, with nothing typed, takes back the last message queued.
+- **Esc** stops the turn, and anything queued is sent right away. A command that is running
+  is killed, with everything it started.
 - **Ctrl-C** does the same; a second one within a moment quits tau.
-- **Typing** is kept: what you type comes back at the prompt when the turn ends, and
-  pressing Enter queues it to be sent as the next message.
+
+If tau asks to reach a host while you are typing, a number answers the question only after a
+moment's pause; until then it is part of your message.
+
+What you said is in bright yellow, and only that and the model's answers start at the left
+edge. Tool calls, their output, reasoning and tau's own notices are indented.
 
 Answers are markdown, and tau draws them as they stream: headings and inline styles in
 colour, bullets for list items, and tables with their columns lined up (a table appears

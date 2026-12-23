@@ -4,7 +4,13 @@
  * tau owns the countdown, so every way a question can end is told apart: a number is
  * a choice, Esc is "no", the clock running out is "nobody there", and stopping the
  * turn is neither.
+ *
+ * A question can open while the person is in the middle of typing a message, so a
+ * number only counts as an answer after a moment without typing. Any other key, and
+ * a number that comes too soon, goes on to the message being typed.
  */
+
+const QUIET_MS = 700
 
 /**
  * Make the `ask(title, options, signal)` function the network gate uses, drawing on
@@ -32,10 +38,11 @@ export function makeAsk({ term, keyboard, timeoutMs, onAbort }) {
             for (const line of detail) term.line(dim(line))
             options.forEach((option, i) => term.line(`  ${term.style("cyan")(`${i + 1})`)} ${option}`))
 
+            const opened = Date.now()
             const deadline = Date.now() + timeoutMs
             const countdown = () => {
                 const left = Math.max(0, Math.ceil((deadline - Date.now()) / 1000))
-                term.out.write(`\r\x1b[2K  ${dim(`press 1-${options.length}, or Esc to deny · ${left}s`)}`)
+                term.ask(`press 1-${options.length}, or Esc to deny · ${left}s`)
             }
             countdown()
             const ticker = setInterval(countdown, 1000)
@@ -49,8 +56,7 @@ export function makeAsk({ term, keyboard, timeoutMs, onAbort }) {
                 clearTimeout(timer)
                 signal?.removeEventListener("abort", onSignal)
                 release()
-                term.out.write("\r\x1b[2K")
-                term.atLineStart = true
+                term.ask(undefined)
                 term.line(dim(`  → ${label}`))
                 resolve(answer)
             }
@@ -59,14 +65,23 @@ export function makeAsk({ term, keyboard, timeoutMs, onAbort }) {
             signal?.addEventListener("abort", onSignal, { once: true })
 
             release = keyboard.modal((data) => {
-                if (data === "\x1b") finish({ kind: "dismissed" }, "denied")
-                else if (data === "\x03") {
+                const now = Date.now()
+                if (data === "\x03") {
                     finish({ kind: "aborted" }, "cancelled")
                     onAbort?.()
-                } else {
-                    const index = Number.parseInt(data, 10) - 1
-                    if (index >= 0 && index < options.length) finish({ kind: "chose", index }, options[index])
+                    return true
                 }
+                // An Esc pressed as the question appeared was meant for the turn.
+                if (now - opened < QUIET_MS) return false
+                if (data === "\x1b") {
+                    finish({ kind: "dismissed" }, "denied")
+                    return true
+                }
+                if (!/^[1-9]$/.test(data) || now - keyboard.lastKeyAt < QUIET_MS) return false
+                const index = Number(data) - 1
+                if (index >= options.length) return false
+                finish({ kind: "chose", index }, options[index])
+                return true
             })
         })
 }

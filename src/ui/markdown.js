@@ -16,18 +16,34 @@
 // eslint-disable-next-line no-control-regex
 const ANSI = /\x1b\[[0-9;]*m/g
 
-/** How many terminal columns `text` takes: escape codes take none, wide characters two. */
+const WIDE = /\p{Emoji_Presentation}|[ᄀ-ᅟ⺀-꓏가-힣豈-﫿︰-﹏＀-｠￠-￦]/u
+
+/**
+ * How many terminal columns `text` takes: escape codes take none, wide characters
+ * two. A pictograph that is text by default (⚠) takes one, or two when a variation
+ * selector asks for its emoji form, and emoji joined into one count once.
+ */
 export function visibleWidth(text) {
     let width = 0
+    let last = 0
+    let joined = false
     for (const char of text.replace(ANSI, "")) {
-        if (/\p{M}|‍|[︀-️]/u.test(char)) continue
-        width += /\p{Extended_Pictographic}|[ᄀ-ᅟ⺀-꓏가-힣豈-﫿︰-﹏＀-｠￠-￦]/u.test(char) ? 2 : 1
+        if (char === "\u200d") {
+            joined = true
+        } else if (char === "\ufe0f") {
+            if (last === 1) width++
+            last = 2
+        } else if (!/\p{M}|[\ufe00-\ufe0e]/u.test(char)) {
+            last = joined ? 0 : WIDE.test(char) ? 2 : 1
+            width += last
+            joined = false
+        }
     }
     return width
 }
 
 /** `text` cut to `width` columns, with an ellipsis if anything was cut. Plain text only. */
-function clipPlain(text, width) {
+export function clipPlain(text, width) {
     if (visibleWidth(text) <= width) return text
     let out = ""
     for (const char of text) {

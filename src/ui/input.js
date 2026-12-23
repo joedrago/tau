@@ -1,6 +1,7 @@
 import { appendFileSync, mkdirSync, readFileSync } from "node:fs"
 import path from "node:path"
 import readline from "node:readline"
+import { USER_STYLE } from "./term.js"
 
 /*
  * Reading what the person types at the prompt.
@@ -11,6 +12,9 @@ import readline from "node:readline"
  *   - Bracketed paste: a pasted block arrives as one message, newlines and all,
  *     instead of being sent a line at a time.
  *   - A line ending in a backslash continues on the next.
+ *
+ * The prompt turns the person's colour on and leaves it on, so readline's echo of
+ * what they type is in it too; finishing the message turns it off.
  *
  * /edit, for anything longer, is the REPL's: it opens $EDITOR.
  */
@@ -28,10 +32,15 @@ export class Input {
 
     /**
      * Read one message. Resolves to the text, or null when the person is done
-     * (Ctrl-D, or Ctrl-C twice). `prefill` is put on the line to start from.
+     * (Ctrl-D, or Ctrl-C twice). `prefill` is what the message starts out as; of
+     * several lines, the last is the one that can be edited.
      */
-    read({ prompt, prefill = "" }) {
+    read({ prefill = "" } = {}) {
         return new Promise((resolve) => {
+            const color = this.term.open(...USER_STYLE)
+            const reset = color && "\x1b[0m"
+            const prompt = `${color}› `
+            const more = `${color}… `
             const rl = readline.createInterface({
                 input: process.stdin,
                 output: process.stdout,
@@ -56,7 +65,7 @@ export class Input {
                 if (done) return
                 done = true
                 process.stdin.off("keypress", onKeypress)
-                process.stdout.write("\x1b[?2004l")
+                process.stdout.write(`${reset}\x1b[?2004l`)
                 this.history = rl.history
                 rl.close()
                 resolve(value)
@@ -69,7 +78,7 @@ export class Input {
                 }
                 if (line.endsWith("\\")) {
                     pending.push(line.slice(0, -1))
-                    rl.setPrompt(this.term.style("dim")("… "))
+                    rl.setPrompt(more)
                     rl.prompt()
                     return
                 }
@@ -94,13 +103,20 @@ export class Input {
                     return
                 }
                 this.lastCtrlC = now
-                process.stdout.write(this.term.style("dim")("\n(Ctrl-C again to quit, or /exit)\n"))
+                process.stdout.write(`${reset}\n${this.term.style("dim")("(Ctrl-C again to quit, or /exit)")}\n`)
                 rl.prompt()
             })
             rl.on("close", () => finish(null))
 
+            const lines = prefill.split("\n")
+            const last = lines.pop()
+            for (const line of lines) {
+                process.stdout.write(`${pending.length === 0 ? prompt : more}${line}\n`)
+                pending.push(line)
+            }
+            if (pending.length > 0) rl.setPrompt(more)
             rl.prompt()
-            if (prefill) rl.write(prefill)
+            if (last) rl.write(last)
         })
     }
 

@@ -1,18 +1,38 @@
-import { MarkdownStream } from "./markdown.js"
-import { formatDuration, formatTokens } from "./term.js"
+import { clipPlain, MarkdownStream } from "./markdown.js"
+import { formatDuration, formatTokens, USER_STYLE } from "./term.js"
+import { WordWrap } from "./wrap.js"
 
 /*
  * Turning the agent's events into terminal output. One line per tool call, a few
  * dim lines of what it returned, the answer as it streams, and a footer per turn.
+ *
+ * The left edge belongs to the conversation: what the person said, in a colour of
+ * its own, and what the model answered. Everything else is indented under it.
  */
 
 const PREVIEW_LINES = 4
 const ERROR_LINES = 8
 
+// Columns in from the left: for tools, thinking and notices, and for tool output.
+const ASIDE = 4
+const OUTPUT = 6
+
 function preview(text, max) {
     const lines = text.replace(/\s+$/, "").split("\n")
     if (lines.length <= max) return lines
     return [...lines.slice(0, max), `… ${lines.length - max} more lines`]
+}
+
+/** Text from a tool with nothing left in it that could move the cursor. */
+function printable(text) {
+    return (
+        text
+            // eslint-disable-next-line no-control-regex
+            .replace(/\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)?|[^[\]])/g, "")
+            .replaceAll("\t", "    ")
+            // eslint-disable-next-line no-control-regex
+            .replace(/[\x00-\x1f\x7f-\x9f]/g, "")
+    )
 }
 
 export class Renderer {
@@ -21,117 +41,132 @@ export class Renderer {
         this.term = term
         this.options = options
         this.inText = false
-        this.inReasoning = false
         this.markdown = undefined
+        this.thinking = undefined
     }
 
-    clip(line) {
-        const width = Math.max(20, this.term.width - 4)
-        return line.length > width ? `${line.slice(0, width - 1)}…` : line
+    /** One row of `text`, indented, cut to fit, and only then coloured. */
+    row(indent, text, style) {
+        const room = Math.max(20, this.term.width - indent - 1)
+        this.term.line(" ".repeat(indent) + style(clipPlain(printable(text), room)))
+    }
+
+    /** A message from tau itself, wrapped so that all of it can be read. */
+    aside(text, style) {
+        const wrap = new WordWrap({ indent: ASIDE, width: () => this.term.width - 1, style })
+        this.term.line(wrap.push(text) + wrap.end())
+    }
+
+    endThinking() {
+        if (!this.thinking) return
+        this.term.write(this.thinking.end())
+        this.term.newline()
+        this.thinking = undefined
     }
 
     handle(event) {
         const t = this.term
         const dim = t.style("dim")
         switch (event.type) {
-            case "request":
-                // The gap goes in before the spinner, so the answer or tool line that
-                // replaces it lands where the spinner was instead of a line lower.
+            case "user_message": {
+                const [first, ...rest] = event.text.split("\n")
+                const user = t.style(...USER_STYLE)
                 t.gap()
+                t.line(user(`› ${first}`))
+                for (const line of rest) t.line(user(`  ${line}`))
+                break
+            }
+            case "request":
                 t.spin("waiting for the model")
                 break
             case "reasoning":
+                if (!this.inText) t.spin("thinking")
                 if (this.options.showThinking) {
-                    if (!this.inReasoning) {
+                    if (!this.thinking) {
                         t.gap()
-                        this.inReasoning = true
+                        this.thinking = new WordWrap({
+                            indent: ASIDE,
+                            width: () => t.width - 1,
+                            style: t.style("dim", "italic")
+                        })
                     }
-                    t.write(t.style("dim", "italic")(event.delta))
-                } else if (!this.inText) {
-                    t.spin("thinking")
+                    t.write(this.thinking.push(event.delta))
                 }
                 break
             case "text":
-                if (this.inReasoning) {
-                    t.newline()
-                    this.inReasoning = false
-                }
+                this.endThinking()
                 if (!this.inText) {
                     t.gap()
                     this.inText = true
                     this.markdown = new MarkdownStream({ style: (...names) => t.style(...names), width: () => t.width })
                 }
                 t.write(this.markdown.push(event.delta))
-                if (this.markdown.collectingTable) t.spin("writing a table")
+                t.spin(this.markdown.collectingTable ? "writing a table" : "answering")
                 break
             case "toolcall":
-                if (!this.inText) t.spin(`preparing ${event.name}`)
+                t.spin(`preparing ${event.name}`)
                 break
-            case "assistant_end":
-                t.stopSpinner()
+            case "assistant_end": {
+                const partial = this.inText || this.thinking
+                this.endThinking()
                 if (this.markdown) t.write(this.markdown.end())
                 this.markdown = undefined
-                if (this.inText || this.inReasoning) t.newline()
-                if (event.interrupted && (this.inText || this.inReasoning)) t.line(dim("[interrupted]"))
                 this.inText = false
-                this.inReasoning = false
+                t.newline()
+                if (event.interrupted && partial) this.aside("[interrupted]", dim)
                 break
+            }
             case "tool_start": {
-                // Clipped as plain text, so the width is measured without escape codes,
-                // and only then coloured.
-                const plain = this.clip(`▸ ${event.name} ${event.summary}`)
-                const rest = plain.slice(2 + event.name.length)
+                const room = Math.max(20, t.width - ASIDE - 1)
+                const plain = clipPlain(printable(`▸ ${event.name} ${event.summary}`), room)
+                const args = plain.slice(2 + event.name.length)
                 t.gap()
-                t.line(`${t.style("cyan")("▸")} ${t.style("bold", "cyan")(event.name)}${rest}`)
+                t.line(`${" ".repeat(ASIDE)}${dim("▸")} ${plain.slice(2, 2 + event.name.length)}${dim(args)}`)
                 t.spin(event.spinner ?? `running ${event.name}`)
                 break
             }
             case "tool_end":
-                t.stopSpinner()
                 if (!event.ok) {
                     const color = t.style(event.denied ? "yellow" : "red")
-                    for (const line of preview(event.content, ERROR_LINES)) t.line(color(`  ${this.clip(line)}`))
+                    for (const line of preview(event.content, ERROR_LINES)) this.row(OUTPUT, line, color)
                 } else if (event.diff) {
                     for (const entry of event.diff) {
-                        const style = entry.kind === "added" ? t.style("green") : entry.kind === "removed" ? t.style("red") : dim
-                        const mark = entry.kind === "added" ? "+ " : entry.kind === "removed" ? "- " : ""
-                        t.line(style(this.clip(`  ${mark}${entry.text}`)))
+                        const added = entry.kind === "added"
+                        const removed = entry.kind === "removed"
+                        const style = added ? t.style("dim", "green") : removed ? t.style("dim", "red") : dim
+                        this.row(OUTPUT, `${added ? "+ " : removed ? "- " : ""}${entry.text}`, style)
                     }
                 } else if (event.display) {
-                    t.line(dim(`  ${event.display}`))
+                    this.row(OUTPUT, event.display, dim)
                 } else {
-                    for (const line of preview(event.content, PREVIEW_LINES)) t.line(dim(`  ${this.clip(line)}`))
+                    for (const line of preview(event.content, PREVIEW_LINES)) this.row(OUTPUT, line, dim)
                 }
                 break
             case "compaction_start":
-                t.gap()
                 t.spin(`compacting the conversation (${formatTokens(event.tokens)} tokens)`)
                 break
             case "compaction_end":
-                t.stopSpinner()
-                t.line(
-                    dim(
-                        event.compacted
-                            ? `compacted the conversation: ${formatTokens(event.before)} → ${formatTokens(event.after)} tokens`
-                            : "nothing to compact yet"
-                    )
+                t.gap()
+                this.aside(
+                    event.compacted
+                        ? `compacted the conversation: ${formatTokens(event.before)} → ${formatTokens(event.after)} tokens`
+                        : "nothing to compact yet",
+                    dim
                 )
                 break
             case "notice":
-                t.line(t.style("yellow")(event.message))
+                this.aside(event.message, t.style("yellow"))
                 break
             case "error":
-                t.stopSpinner()
                 t.gap()
-                t.line(t.style("red")(`✗ ${event.message}`))
+                this.aside(`✗ ${event.message}`, t.style("red"))
                 break
             case "turn_end": {
-                t.stopSpinner()
                 const parts = [`ctx ${formatTokens(event.contextTokens)}/${formatTokens(event.contextLength)}`]
                 if (event.toolCalls > 0) parts.push(`${event.toolCalls} tool call${event.toolCalls === 1 ? "" : "s"}`)
                 parts.push(formatDuration(event.ms))
                 if (event.aborted) parts.push("interrupted")
-                t.line(dim(parts.join(" · ")))
+                this.aside(parts.join(" · "), dim)
                 break
             }
         }

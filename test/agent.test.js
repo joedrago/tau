@@ -108,6 +108,28 @@ test("tools run in order, and each result goes back with its call", async () => 
     }
 })
 
+test("a message queued during a tool call reaches the model with that call's result", async () => {
+    const fx = fixture()
+    writeFileSync(path.join(fx.workspace, "a.txt"), "A")
+    const fake = await startFakeModel([{ toolCalls: [{ name: "read", arguments: { path: "a.txt" } }] }, { text: "ok" }])
+    try {
+        const { agent, events } = makeAgent(fx, fake)
+        const queued = ["also the tests"]
+        agent.takeQueued = () => queued.shift()
+        await agent.prompt("read it", undefined)
+        assert.deepEqual(
+            fake.requests[1].messages.slice(-2).map((message) => [message.role, message.content]),
+            [
+                ["tool", "A"],
+                ["user", "also the tests"]
+            ]
+        )
+        assert.equal(events.filter((event) => event.type === "user_message").length, 1)
+    } finally {
+        await fake.close()
+    }
+})
+
 test("Esc during a command kills its whole process group and leaves the transcript well-formed", posixOnly, async () => {
     const fx = fixture()
     const pidFile = path.join(fx.root, "pid")

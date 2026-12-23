@@ -150,6 +150,8 @@ export async function main({ extraWriteRoots = [], resume, continueLast, print, 
         return changed
     }
     const repl = new Repl({ agent, term, renderer, keyboard, input, policy, model, gate, tauDir, cwd, options, setSearch })
+    process.once("exit", () => term.stopLive())
+    agent.takeQueued = () => keyboard.takeMessages()
     agent.ask = makeAsk({
         term,
         keyboard,

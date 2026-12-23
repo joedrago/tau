@@ -31,6 +31,10 @@ export class Agent {
         this.cwd = cwd
         this.gate = gate
         this.ask = ask ?? (async () => ({ kind: "unavailable" }))
+        // Asked after each round of tool calls for anything the person has said since.
+        // Returns the text, or undefined.
+        this.takeQueued = () => undefined
+
         this.session = session
         this.systemPrompt = systemPrompt
         this.emit = emit
@@ -131,6 +135,11 @@ export class Agent {
                 if (signal?.aborted) {
                     outcome = { aborted: true }
                     break
+                }
+                const queued = this.takeQueued()
+                if (queued !== undefined) {
+                    this.emit({ type: "user_message", text: queued })
+                    this.push({ role: "user", content: queued })
                 }
             }
         } catch (error) {
