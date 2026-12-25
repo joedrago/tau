@@ -159,7 +159,8 @@ for the directory you are in and `tau -r` lists them to choose from. History is 
 line: there is no branching.
 
 `/export [path]` writes the current session out as Markdown, tool calls and results
-included, along with anything a compaction has since summarised. The model's reasoning is
+included, along with anything a compaction has since summarised. Each tool call is a
+collapsed `<details>` box that opens to its arguments and result. The model's reasoning is
 included when `/think` has it showing. Without a path, or given a directory, the file is
 named `tau-<time>.md`, in the directory tau was started in or the one you gave. It will not
 replace a file that already exists.

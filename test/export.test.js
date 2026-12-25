@@ -19,8 +19,20 @@ test("each tool call is exported with its own result, even when ids are reused",
         message("tool", "in c", { tool_call_id: "0" }),
         message("assistant", "", { tool_calls: [call("0", "ls", { path: "d" })] })
     ])
-    assert.match(text, /"a"[^#]*in a[^#]*### Tool: ls[^#]*"b"[^#]*in b[^#]*## Assistant[^#]*### Tool: ls[^#]*"c"[^#]*in c/)
+    assert.match(text, /"a"[^#]*in a[^#]*<b>ls<[^#]*"b"[^#]*in b[^#]*## Assistant[^#]*<b>ls<[^#]*"c"[^#]*in c/)
     assert.match(text, /"d"[^#]*No result was recorded/)
+})
+
+test("a tool call is a collapsed box titled with what it was about", () => {
+    const text = sessionMarkdown([
+        message("assistant", "", { tool_calls: [call("0", "ls", { path: "a<b>&c" }), call("1", "nonesuch", {})] }),
+        message("tool", "in it", { tool_call_id: "0" })
+    ])
+    assert.match(
+        text,
+        /\n\n<details>\n<summary>Tool: <b>ls<\/b> <code>a&lt;b&gt;&amp;c<\/code><\/summary>\n\n```json\n[\s\S]*in it\n```\n\n<\/details>\n\n/
+    )
+    assert.ok(text.includes("<summary>Tool: <b>nonesuch</b></summary>\n\n"))
 })
 
 test("multi-line arguments are exported as text, in a fence their backticks cannot close", () => {

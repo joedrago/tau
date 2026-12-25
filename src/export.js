@@ -2,6 +2,8 @@ import { statSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { expandTilde } from "./paths.js"
 import { readEntries } from "./session.js"
+import { clipLine } from "./text.js"
+import { sessionTools } from "./tools/index.js"
 
 /*
  * A session as Markdown, for reading outside tau.
@@ -9,7 +11,19 @@ import { readEntries } from "./session.js"
  * It is rendered from the session file rather than the live history, because the
  * file still has everything a compaction replaced: the export is the whole
  * conversation, with a note where each compaction happened.
+ *
+ * Tool calls are HTML <details> boxes, which Markdown viewers show collapsed. The
+ * Markdown inside one is only rendered as such when blank lines set it apart from
+ * the tags.
  */
+
+// Every tool, whatever this session has enabled: the one being exported may have had more.
+const TOOLS = new Map(
+    sessionTools({ rgPath: "rg", netEnabled: true, searchEnabled: true }).tools.map((tool) => [tool.name, tool])
+)
+
+// The most characters of a call's arguments to show on its closed box.
+const MAX_SUMMARY = 120
 
 /**
  * Write the session in `file` out as Markdown and return the path written.
@@ -72,10 +86,10 @@ function resultsAfter(entries, index) {
     return results
 }
 
-/** One tool call and its result. Multi-line arguments get blocks of their own, so code stays readable. */
+/** One tool call and its result, in a collapsed box. Multi-line arguments get blocks of their own, so code stays readable. */
 function toolCall(call, result) {
     const { name, arguments: raw } = call.function
-    const blocks = [`### Tool: ${name}`]
+    const blocks = []
     let args
     try {
         args = JSON.parse(raw)
@@ -92,7 +106,22 @@ function toolCall(call, result) {
         blocks.push(fence(raw))
     }
     blocks.push(...(result === undefined ? ["*No result was recorded.*"] : ["Result:", fence(result)]))
-    return blocks
+    const about = summarize(name, args)
+    const title = `Tool: <b>${escapeHtml(name)}</b>${about && ` <code>${escapeHtml(about)}</code>`}`
+    return [`<details>\n<summary>${title}</summary>`, ...blocks, "</details>"]
+}
+
+/** What a call was about, on one line, or "" when its tool or its arguments make no sense. */
+function summarize(name, args) {
+    try {
+        return clipLine(TOOLS.get(name).summarize(args).replace(/\s+/g, " ").trim(), MAX_SUMMARY)
+    } catch {
+        return ""
+    }
+}
+
+function escapeHtml(text) {
+    return String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
 }
 
 /** A code block whose fence is longer than any run of backticks inside it. */
