@@ -144,6 +144,7 @@ ctx 41.2k/262.1k · 7 tool calls · 38.0s
 | `/tau`     | The policy in force: model, write roots, protected paths, commands, network, session file. |
 | `/new`     | Start a new session.                                                                       |
 | `/compact` | Summarise the conversation so far, to free up context.                                     |
+| `/export`  | Save the conversation as Markdown: `/export [path]`. See [Sessions](#sessions).            |
 | `/think`   | Show or hide the model's reasoning.                                                        |
 | `/search`  | Web search: `/search enable`, `/search disable`, `/search setup`. See [Search](#search).   |
 | `/edit`    | Write the next message in `$EDITOR`.                                                       |
@@ -155,7 +156,13 @@ ctx 41.2k/262.1k · 7 tool calls · 38.0s
 Every message is appended to `~/.tau/sessions/<this directory>/<time>.jsonl` as it
 happens, so closing the terminal loses nothing. `tau -c` picks up the most recent session
 for the directory you are in and `tau -r` lists them to choose from. History is a straight
-line: there is no branching, and no export.
+line: there is no branching.
+
+`/export [path]` writes the current session out as Markdown, tool calls and results
+included, along with anything a compaction has since summarised. The model's reasoning is
+included when `/think` has it showing. Without a path, or given a directory, the file is
+named `tau-<time>.md`, in the directory tau was started in or the one you gave. It will not
+replace a file that already exists.
 
 When the conversation nears the model's context length, tau has the model summarise
 everything but the most recent stretch, and carries on from the summary. `/compact` does
@@ -858,6 +865,7 @@ The layout:
 | `src/llm.js`                                        | The OpenAI-compatible streaming client.                                      |
 | `src/agent.js`                                      | The loop: request, stream, run tools, repeat. Knows nothing about terminals. |
 | `src/compact.js`, `src/session.js`, `src/prompt.js` | Compaction, transcripts, the system prompt.                                  |
+| `src/export.js`                                     | A session file as Markdown, for `/export`.                                   |
 | `src/tools/`                                        | The nine tools, and the list they are on.                                    |
 | `src/ui/`                                           | The REPL, rendering, the keyboard during a turn, the approval menu.          |
 

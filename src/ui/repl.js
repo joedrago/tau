@@ -3,6 +3,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "n
 import os from "node:os"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
+import { exportSession } from "../export.js"
 import { describeWriteRoots } from "../policy.js"
 import { describeCommands } from "../prompt.js"
 import { openInBrowser, writeSetupPage } from "../search.js"
@@ -22,6 +23,7 @@ const HELP = [
     ["/tau", "show the policy in force: write roots, commands, network"],
     ["/new", "start a new session"],
     ["/compact", "summarise the conversation so far to free up context"],
+    ["/export", "save the conversation as Markdown: /export [path]"],
     ["/think", "show or hide the model's reasoning"],
     ["/search", "web search through your browser: /search enable, disable or setup"],
     ["/edit", "write the next message in $EDITOR"],
@@ -130,6 +132,9 @@ export class Repl {
                 this.agent.reset(Session.create(this.tauDir, this.cwd, this.model))
                 t.line(t.style("dim")("tau: new session"))
                 return undefined
+            case "/export":
+                this.exportCommand(line.slice(name.length).trim())
+                return undefined
             case "/think":
                 this.options.showThinking = !this.options.showThinking
                 t.line(t.style("dim")(`tau: reasoning is now ${this.options.showThinking ? "shown" : "hidden"}`))
@@ -158,6 +163,22 @@ export class Repl {
             default:
                 t.line(t.style("yellow")(`tau: unknown command ${name} — /help lists them`))
                 return undefined
+        }
+    }
+
+    /** /export [path]. The path is the rest of the line, so it may have spaces in it. */
+    exportCommand(target) {
+        const t = this.term
+        const { session } = this.agent
+        if (!session?.started) {
+            t.line(t.style("dim")("tau: nothing to export yet"))
+            return
+        }
+        try {
+            const file = exportSession(session.file, { target, cwd: this.cwd, reasoning: this.options.showThinking })
+            t.line(t.style("dim")(`tau: exported to ${file}`))
+        } catch (error) {
+            t.line(t.style("red")(`✗ could not export: ${error.message}`))
         }
     }
 

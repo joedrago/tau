@@ -15,8 +15,8 @@ import path from "node:path"
  * tau's own directory and so never writable by the model: a transcript it could edit
  * would be a way to rewrite what it had been told.
  *
- * History is a line, not a tree. There is no branching and no export; `tau -r` and
- * `tau -c` pick a file up again where it stopped.
+ * History is a line, not a tree: there is no branching. `tau -r` and `tau -c` pick a
+ * file up again where it stopped, and `/export` renders one as Markdown.
  */
 
 const VERSION = 1
@@ -46,6 +46,20 @@ export function summaryText(message) {
     return match ? match[1] : undefined
 }
 
+/** Every entry in a session file, in order. */
+export function readEntries(file) {
+    const entries = []
+    for (const line of readFileSync(file, "utf8").split("\n")) {
+        if (line.trim() === "") continue
+        try {
+            entries.push(JSON.parse(line))
+        } catch {
+            // A line cut short by a crash; the others stand.
+        }
+    }
+    return entries
+}
+
 export class Session {
     /**
      * A session writing to `file`. Nothing is created until the first message, so
@@ -65,17 +79,9 @@ export class Session {
 
     /** Pick up an existing file: its messages, rebuilt, and a Session that appends to it. */
     static resume(file) {
-        const lines = readFileSync(file, "utf8").split("\n")
         let header
         let messages = []
-        for (const line of lines) {
-            if (line.trim() === "") continue
-            let entry
-            try {
-                entry = JSON.parse(line)
-            } catch {
-                continue // A line cut short by a crash; everything before it stands.
-            }
+        for (const entry of readEntries(file)) {
             if (entry.type === "session") header = entry
             else if (entry.type === "message") messages.push(entry.message)
             else if (entry.type === "compaction")
