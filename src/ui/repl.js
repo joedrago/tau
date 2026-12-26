@@ -59,7 +59,7 @@ export class Repl {
         t.line(dim(`tau: commands ${commands.length > 0 ? commands.join(", ") : "(none)"}`))
         for (const warning of warnings) t.line(t.style("yellow")(`tau: ${warning}`))
         if (resumed) t.line(dim(`tau: resumed ${resumed} messages from ${this.agent.session.file}`))
-        t.line(dim("Esc stops a turn · /help for commands · Ctrl-D to quit"))
+        t.line(dim("Shift-Enter for a new line · Esc stops a turn · /help for commands · Ctrl-D to quit"))
     }
 
     async run() {

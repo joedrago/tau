@@ -163,6 +163,7 @@ export async function main({ extraWriteRoots = [], resume, continueLast, print, 
     })
 
     repl.banner({ warnings, resumed: messages.length > 0 ? messages.length : undefined })
+    renderer.replay(messages)
     keyboard.open()
     try {
         await repl.run()

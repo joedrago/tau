@@ -1,4 +1,5 @@
 import { StringDecoder } from "node:string_decoder"
+import { KeyDecoder, KEYS_OFF, KEYS_ON } from "./keys.js"
 
 /*
  * The keyboard: the one reader of stdin, and what keys do while tau is working.
@@ -10,7 +11,7 @@ import { StringDecoder } from "node:string_decoder"
  *   Esc        stop the turn; anything queued is then sent
  *   Ctrl-C     stop the turn; a second within a moment quits tau
  *   typing     kept as a draft, and put back at the prompt when the turn ends
- *   Enter      queue the draft
+ *   Enter      queue the draft; with Shift, Ctrl or Alt, start a new line in it
  *   Up         with an empty draft, take back the last message queued
  *
  * The draft and the queue outlive any one turn: they stay here until the REPL or the
@@ -40,8 +41,9 @@ export function isCommand(text) {
 }
 
 export class Keyboard {
-    constructor(stdin = process.stdin) {
+    constructor(stdin = process.stdin, stdout = process.stdout) {
         this.stdin = stdin
+        this.stdout = stdout
         this.reading = false
         this.active = false
         this.sink = undefined
@@ -54,8 +56,10 @@ export class Keyboard {
         this.pasting = false
         this.partial = ""
         this.decoder = new StringDecoder("utf8")
+        this.keys = new KeyDecoder()
         this.onData = (data) => {
-            const text = this.decoder.write(data)
+            const text = this.keys.write(this.decoder.write(data))
+            if (text === "") return
             if (this.sink) this.sink(text)
             else this.held += text
         }
@@ -69,7 +73,9 @@ export class Keyboard {
     open() {
         if (!this.stdin.isTTY || this.reading) return
         this.reading = true
+        this.keys = new KeyDecoder()
         this.stdin.setRawMode(true)
+        this.stdout.write(KEYS_ON)
         this.stdin.on("data", this.onData)
         this.stdin.resume()
     }
@@ -80,6 +86,7 @@ export class Keyboard {
         this.reading = false
         this.stdin.off("data", this.onData)
         this.stdin.pause()
+        this.stdout.write(KEYS_OFF)
         this.stdin.setRawMode(false)
     }
 
@@ -216,7 +223,9 @@ export class Keyboard {
                 if (now - this.lastCtrlC < DOUBLE_PRESS_MS) this.onQuit?.()
                 else this.onAbort?.()
                 this.lastCtrlC = now
-            } else if (ch === "\r" || ch === "\n") {
+            } else if (ch === "\n") {
+                this.draft += "\n"
+            } else if (ch === "\r") {
                 if (this.draft.endsWith("\\")) {
                     this.draft = `${this.draft.slice(0, -1)}\n`
                 } else {

@@ -8,10 +8,11 @@ import { USER_STYLE } from "./term.js"
  * Reading what the person types at the prompt.
  *
  * Plain readline, so line editing, history and Ctrl-R behave the way a shell does,
- * with two additions for messages longer than a line:
+ * with three additions for messages longer than a line:
  *
  *   - Bracketed paste: a pasted block arrives as one message, newlines and all,
  *     instead of being sent a line at a time.
+ *   - Enter with Shift, Ctrl or Alt starts a new line. It arrives as \n; see keys.js.
  *   - A line ending in a backslash continues on the next.
  *
  * The prompt turns the person's colour on and leaves it on, so readline's echo of
@@ -57,12 +58,19 @@ export class Input {
             const pending = []
             let pasting = false
             let done = false
+            // What was right of the cursor when a new line was asked for.
+            let carried
 
             const onKeypress = (_str, key) => {
                 if (key?.name === "paste-start") pasting = true
                 else if (key?.name === "paste-end") pasting = false
+                else if (key?.name === "enter" && !pasting) {
+                    carried = rl.line.slice(rl.cursor)
+                    if (carried !== "") rl.write(null, { ctrl: true, name: "k" })
+                }
             }
-            stream.on("keypress", onKeypress)
+            // Ahead of readline's own listener, which acts on the key.
+            stream.prependListener("keypress", onKeypress)
             const detach = this.keyboard.attach((data) => stream.write(data))
             process.stdout.write("\x1b[?2004h")
 
@@ -80,6 +88,18 @@ export class Input {
             rl.on("line", (line) => {
                 if (pasting) {
                     pending.push(line)
+                    return
+                }
+                if (carried !== undefined) {
+                    const rest = carried
+                    carried = undefined
+                    pending.push(line)
+                    rl.setPrompt(more)
+                    rl.prompt()
+                    if (rest !== "") {
+                        rl.write(rest)
+                        rl.write(null, { ctrl: true, name: "a" })
+                    }
                     return
                 }
                 if (line.endsWith("\\")) {

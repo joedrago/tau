@@ -64,6 +64,24 @@ export class Renderer {
         this.thinking = undefined
     }
 
+    /**
+     * Where a resumed conversation stands: the last thing the person said and the last
+     * answer, in the order they came, so a message that was never answered shows last.
+     */
+    replay(messages) {
+        const said = messages.findLastIndex((message) => message.role === "user" && !message.summary)
+        const answered = messages.findLastIndex((message) => message.role === "assistant" && message.content?.trim())
+        for (const index of [said, answered].sort((a, b) => a - b)) {
+            if (index === -1) continue
+            const text = messages[index].content
+            if (index === said) this.handle({ type: "user_message", text })
+            else {
+                this.handle({ type: "text", delta: text })
+                this.handle({ type: "assistant_end" })
+            }
+        }
+    }
+
     handle(event) {
         const t = this.term
         const dim = t.style("dim")

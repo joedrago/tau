@@ -3,7 +3,9 @@ import assert from "node:assert/strict"
 import { EventEmitter } from "node:events"
 import { test } from "node:test"
 import { makeAsk } from "../src/ui/ask.js"
+import { Input } from "../src/ui/input.js"
 import { Keyboard } from "../src/ui/keyboard.js"
+import { KeyDecoder } from "../src/ui/keys.js"
 import { visibleWidth } from "../src/ui/markdown.js"
 import { Renderer } from "../src/ui/render.js"
 import { Term } from "../src/ui/term.js"
@@ -62,7 +64,7 @@ function keys() {
         resume() {},
         pause() {}
     })
-    const keyboard = new Keyboard(stdin)
+    const keyboard = new Keyboard(stdin, { write() {} })
     keyboard.open()
     const calls = { aborts: 0, quits: 0 }
     keyboard.start({ onAbort: () => calls.aborts++, onQuit: () => calls.quits++ })
@@ -173,6 +175,83 @@ test("Enter queues, and a draft survives the end of a turn alongside the queue",
     assert.equal(keyboard.takeMessages(), "first")
     assert.equal(keyboard.takeMessages(), undefined)
     assert.equal(keyboard.takeDraft(), "half a thou")
+})
+
+test("Enter with a modifier adds a line to the draft, however the terminal reports it", () => {
+    const reports = {
+        "ctrl, unasked": "\n",
+        "alt, unasked": "\x1b\r",
+        "kitty shift": "\x1b[13;2u",
+        "kitty ctrl with num lock": "\x1b[13;133u",
+        "xterm shift": "\x1b[27;2;13~",
+        "windows shift": "\x1b[13;28;13;1;16;1_\x1b[13;28;13;0;16;1_",
+        "windows ctrl with num lock": "\x1b[13;28;10;1;40;1_\x1b[13;28;10;0;40;1_"
+    }
+    for (const [name, report] of Object.entries(reports)) {
+        const { keyboard, calls, press } = keys()
+        press("a")
+        press(report)
+        press("b")
+        assert.equal(keyboard.draft, "a\nb", name)
+        press("\r")
+        assert.deepEqual(keyboard.queued, ["a\nb"], name)
+        assert.equal(calls.aborts, 0, name)
+    }
+})
+
+test("other keys come out of the terminal's reports as they ordinarily are", () => {
+    const decode = (...reads) => {
+        const decoder = new KeyDecoder()
+        return reads.map((read) => decoder.write(read)).join("")
+    }
+    const cases = [
+        ["\x1b[27u\x1b[99;5u\x1b[97;3u\x1b[1;129A\x1b[9;2u", "\x1b\x03\x1ba\x1b[A\x1b[Z"],
+        ["\x1b[27;5;119~\x1b[1;5C\x1b[3~", "\x17\x1b[1;5C\x1b[3~"],
+        ["\x1b[13;28;13;1;32;1_\x1b[27;1;27;1;0;1_\x1b[27;1;27;0;0;1_", "\r\x1b"],
+        ["\x1b[67;46;3;1;8;1_\x1b[38;72;0;1;288;1_\x1b[8;14;8;1;0;1_", "\x03\x1b[A\x7f"],
+        // Shift alone, AltGr-Q on a German keyboard, and a key held down.
+        ["\x1b[16;42;0;1;16;1_\x1b[81;16;64;1;9;1_\x1b[65;30;97;1;0;3_", "@aaa"]
+    ]
+    for (const [sent, expected] of cases) assert.equal(decode(sent), expected)
+    assert.equal(decode("\x1b[13", ";2u"), "\n")
+    assert.equal(decode("\x1b"), "\x1b")
+    // An emoji is two events, and here the second is split between reads.
+    assert.equal(decode("\x1b[0;0;55357;1;0;1_", "\x1b", "[0;0;56832;1;0;1_"), "😀")
+})
+
+test("at the prompt, Enter with a modifier splits the line at the cursor", async (t) => {
+    const { keyboard, press } = keys()
+    keyboard.stop()
+    t.mock.method(process.stdout, "write", () => true)
+    const read = new Input({ term: new Term(new Screen()), keyboard }).read()
+    press("one")
+    press("\x1b[13;2u")
+    press("twothree\x1b[D\x1b[D\x1b[D\x1b[D\x1b[D")
+    press("\x1b[13;5u")
+    press("\x1b[13;2u")
+    press("> ")
+    press("\r")
+    const text = await read
+    t.mock.restoreAll()
+    assert.equal(text, "one\ntwo\n\n> three")
+})
+
+test("resuming shows the last message and the last answer, in the order they came", () => {
+    const show = (messages) => {
+        const screen = new Screen()
+        new Renderer(new Term(screen), { showThinking: false }).replay(messages)
+        return screen.text().trim()
+    }
+    const user = (content) => ({ role: "user", content })
+    const model = (content, more) => ({ role: "assistant", content, ...more })
+    const call = { tool_calls: [{ id: "1", type: "function", function: { name: "ls", arguments: "{}" } }] }
+    const tool = { role: "tool", tool_call_id: "1", content: "files" }
+    const past = [user("old"), model("older"), user("do it"), model("**done**")]
+    assert.equal(show(past), "› do it\n\ndone")
+    assert.equal(show([...past, user("and this")]), "done\n\n› and this")
+    assert.equal(show([user("look"), model("looking", call), tool, model("", call), tool]), "› look\n\nlooking")
+    assert.equal(show([{ ...user("the summary"), summary: true }]), "")
+    assert.equal(show([]), "")
 })
 
 test("Up takes back the last queued message, but never over a draft", () => {

@@ -105,15 +105,19 @@ tau -p "summarise TODO.md"  # one turn, no questions, the answer on stdout
 tau --model other --endpoint http://box:8080/v1 --context 32k   # override the config once
 ```
 
-At the prompt, type a message and press Enter. A pasted block is one message, newlines and
-all; a line ending in `\` continues on the next; `/edit` opens `$EDITOR` for anything
-longer.
+Picking up a session shows your last message and the model's last answer, so you can see
+where you left off.
+
+At the prompt, type a message and press Enter. Shift-Enter, Ctrl-Enter or Alt-Enter starts a
+new line instead, as long as the terminal reports them; where it does not, Ctrl-J or ending
+the line in `\` does the same. A pasted block is one message, newlines and all; `/edit` opens
+`$EDITOR` for anything longer.
 
 While the model works:
 
 - **Typing** shows up in a small area under the output, along with what tau is doing. What
   you have not sent yet comes back at the prompt when the turn ends.
-- **Enter** queues what you typed. The model gets it as soon as the tool calls it is making
+- **Enter** queues what you typed, and Shift-Enter or Ctrl-Enter adds a line to it. The model gets it as soon as the tool calls it is making
   are done, or when the turn ends if there are none. A queued `/command` waits for the turn
   to end, and so does anything queued after it.
 - **Up**, with nothing typed, takes back the last message queued.
